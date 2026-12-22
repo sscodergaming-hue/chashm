@@ -998,15 +998,20 @@
     const topLogout = document.getElementById("topLogout");
     if (sideLogout) sideLogout.addEventListener("click", logout);
     if (topLogout) topLogout.addEventListener("click", logout);
-    document.getElementById("paymentsRefreshBtn").addEventListener("click", () => { admin.paymentsLoaded = false; loadPayments(); });
-    document.getElementById("userRefreshBtn").addEventListener("click", () => { admin.usersLoaded = false; loadUsers(); });
-    document.getElementById("auditRefreshBtn").addEventListener("click", () => { admin.auditLoaded = false; loadAudit(); });
-    document.getElementById("paymentSearch").addEventListener("input", C.debounce((e) => {
+    const payRefresh = document.getElementById("paymentRefreshBtn");
+    if (payRefresh) payRefresh.addEventListener("click", () => { admin.paymentsLoaded = false; loadPayments(); });
+    const userRefresh = document.getElementById("userRefreshBtn");
+    if (userRefresh) userRefresh.addEventListener("click", () => { admin.usersLoaded = false; loadUsers(); });
+    const auditRefresh = document.getElementById("auditRefreshBtn");
+    if (auditRefresh) auditRefresh.addEventListener("click", () => { admin.auditLoaded = false; loadAudit(); });
+    const paymentSearch = document.getElementById("paymentSearch");
+    if (paymentSearch) paymentSearch.addEventListener("input", C.debounce((e) => {
       admin.paymentQuery = (e.target.value || "").trim();
       admin.paymentsLoaded = false;
       loadPayments();
     }, 350));
-    document.getElementById("userSearch").addEventListener("input", C.debounce((e) => {
+    const userSearch = document.getElementById("userSearch");
+    if (userSearch) userSearch.addEventListener("input", C.debounce((e) => {
       admin.userQuery = (e.target.value || "").trim();
       admin.usersLoaded = false;
       loadUsers();

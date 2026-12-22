@@ -954,7 +954,7 @@
   async function logout() {
     try { await api("/api/auth/logout", { method: "POST", redirectOn401: false }); } catch (e) { /* ignore */ }
     state.user = null; state.csrf = ""; state.isAdmin = false;
-    location.href = "/";
+    location.href = "/app";
   }
 
   /* ====================================================================== events */
@@ -1019,8 +1019,11 @@
 
     let me;
     try {
-      me = await api("/api/me", { redirectOn401: true });
-    } catch (e) { return; }
+      me = await api("/api/me", { redirectOn401: false });
+    } catch (e) {
+      if (e && e.status === 401) { location.href = "/app"; return; }
+      showDenied(); return;
+    }
     if (!me || !me.isAdmin) { showDenied(); return; }
     state.user = me.user; state.isAdmin = true; state.csrf = me.csrfToken || "";
     const shell = document.getElementById("adminShell");

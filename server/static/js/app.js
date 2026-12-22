@@ -913,7 +913,7 @@
       }
       if (err && err.status === 401) {
         state.user = null; state.csrf = "";
-        location.href = "/?next=" + encodeURIComponent("/app#lens");
+        location.href = "/app#lens";
         return;
       }
       lens.messages.push({ role: "assistant", text: t("lens.error", { msg: errText(err) }), error: true, retry: true });
@@ -1090,7 +1090,7 @@
     try {
       await api("/api/auth/sessions/" + id, { method: "DELETE", redirectOn401: false });
       toast(t("sec.sessionRevoked"), "ok");
-      if (isCurrent) { location.href = "/"; return; }
+      if (isCurrent) { location.href = "/app"; return; }
       loadSessions();
     } catch (err) { toast(errText(err), "err"); }
   }
@@ -1198,7 +1198,7 @@
       await api("/api/auth/logout-all", { method: "POST", redirectOn401: false });
       toast(t("sec.logoutAllDone"), "ok");
       state.user = null; state.csrf = ""; state.isAdmin = false;
-      location.href = "/";
+      location.href = "/app";
     } catch (err) { toast(errText(err), "err"); }
   }
 
@@ -1228,7 +1228,96 @@
   async function logout() {
     try { await api("/api/auth/logout", { method: "POST", redirectOn401: false }); } catch (e) { /* ignore */ }
     state.user = null; state.csrf = ""; state.isAdmin = false;
-    location.href = "/";
+    location.href = "/app";
+  }
+
+  /* ====================================================================== auth (client-only panel) */
+  function showAuthModal(mode) {
+    let current = mode === "register" ? "register" : "login";
+    function render(m) {
+      const isLogin = m === "login";
+      return `<form id="appAuthForm" novalidate>
+        <div class="form-error" id="appAuthError" hidden></div>
+        <div class="stack mt-1">
+          ${isLogin ? `
+            <div class="field"><label for="identifier">${esc(t("auth.identifier"))}</label><input class="input" id="identifier" type="text" autocomplete="username" required></div>
+            <div class="field"><label for="password">${esc(t("common.password"))}</label><input class="input" id="password" type="password" autocomplete="current-password" required></div>
+            <div class="field" id="totpField" hidden><label for="totpCode">${esc(t("sec.2faCode"))}</label><input class="input ltr" id="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>
+            <label class="switch" style="font-weight:600"><input type="checkbox" id="remember"><span>${esc(t("auth.remember"))}</span></label>
+          ` : `
+            <div class="field"><label for="username">${esc(t("common.username"))}</label><input class="input ltr" id="username" type="text" autocomplete="username" maxlength="32" required></div>
+            <div class="field"><label for="email">${esc(t("common.email"))} <span class="muted">(${esc(t("common.optional"))})</span></label><input class="input ltr" id="email" type="email" autocomplete="email"></div>
+            <div class="field"><label for="password">${esc(t("common.password"))}</label><input class="input" id="password" type="password" autocomplete="new-password" required><span class="hint">${esc(t("auth.pwHint"))}</span></div>
+            <div class="field"><label for="password2">${esc(t("auth.passwordPh2"))}</label><input class="input" id="password2" type="password" autocomplete="new-password" required></div>
+          `}
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="appAuthSubmit">${icon(isLogin ? "login" : "sparkles")}<span>${esc(isLogin ? t("auth.loginBtn") : t("auth.registerBtn"))}</span></button>
+          <button type="button" class="btn btn-ghost btn-sm btn-block" id="appAuthSwitch">${esc(isLogin ? t("auth.toRegister") : t("auth.toLogin"))}</button>
+        </div>
+      </form>`;
+    }
+    const m = openModal({
+      title: current === "login" ? t("auth.loginTitle") : t("auth.registerTitle"),
+      html: `<p class="muted small" style="margin-top:-.6rem">${esc(t("auth.loginLead"))}</p>${render(current)}`,
+      onMount: ({ root, close }) => {
+        const bind = () => {
+          root.querySelector("#appAuthSwitch").addEventListener("click", () => { close(); showAuthModal(current === "login" ? "register" : "login"); });
+          const form = root.querySelector("#appAuthForm");
+          const errBox = root.querySelector("#appAuthError");
+          const submit = root.querySelector("#appAuthSubmit");
+          form.addEventListener("submit", async (ev) => {
+            ev.preventDefault(); errBox.hidden = true;
+            let body;
+            if (current === "login") {
+              const identifier = root.querySelector("#identifier").value.trim();
+              const password = root.querySelector("#password").value;
+              const totp = (root.querySelector("#totpCode") || {}).value ? root.querySelector("#totpCode").value.trim() : "";
+              if (!identifier || !password) { errBox.textContent = t("auth.needFields"); errBox.hidden = false; return; }
+              body = { identifier, password, remember: !!root.querySelector("#remember").checked };
+              if (totp) body.totp = totp;
+            } else {
+              const username = root.querySelector("#username").value.trim();
+              const email = root.querySelector("#email").value.trim();
+              const password = root.querySelector("#password").value;
+              const password2 = root.querySelector("#password2").value;
+              if (!username || !password) { errBox.textContent = t("common.required"); errBox.hidden = false; return; }
+              if (password !== password2) { errBox.textContent = t("auth.passwordMismatch"); errBox.hidden = false; return; }
+              body = { username, password }; if (email) body.email = email;
+            }
+            submit.disabled = true;
+            try {
+              const res = await api(current === "login" ? "/api/auth/login" : "/api/auth/register", { method: "POST", body, redirectOn401: false });
+              state.user = res.user; state.isAdmin = !!res.isAdmin; state.csrf = res.csrfToken || "";
+              toast(t(current === "login" ? "auth.loginOk" : "auth.registerOk"), "ok");
+              close();
+              await bootAfterAuth();
+            } catch (err) {
+              if (current === "login" && err && err.code === "totp_required") {
+                const tf = root.querySelector("#totpField"); if (tf) tf.hidden = false;
+                errBox.textContent = errText(err); errBox.hidden = false;
+              } else {
+                errBox.textContent = errText(err); errBox.hidden = false;
+              }
+              submit.disabled = false;
+            }
+          });
+        };
+        bind();
+        const first = root.querySelector("input"); if (first) setTimeout(() => first.focus(), 60);
+      },
+    });
+    return m;
+  }
+
+  async function bootAfterAuth() {
+    let me;
+    try { me = await api("/api/me", { redirectOn401: false }); } catch (e) { showAuthModal("login"); return; }
+    state.user = me.user; state.isAdmin = !!me.isAdmin; state.csrf = me.csrfToken || "";
+    app.quota = me.quota;
+    renderChrome(); renderQuotaWidgets(); initLensLang();
+    const hash = (location.hash || "").replace("#", "");
+    const initial = PAGE_META[hash] && hash !== "plans" ? hash : "dashboard";
+    showPage(initial, { hash: false });
+    await Promise.all([ensurePlans(), loadPayments(true)]);
   }
 
   /* ====================================================================== global events */
@@ -1286,8 +1375,12 @@
 
     let me;
     try {
-      me = await api("/api/me", { redirectOn401: true });
-    } catch (e) { return; }
+      me = await api("/api/me", { redirectOn401: false });
+    } catch (e) {
+      if (e && e.status === 401) { showAuthModal("login"); return; }
+      return;
+    }
+    if (!me || !me.user) { showAuthModal("login"); return; }
     state.user = me.user; state.isAdmin = !!me.isAdmin; state.csrf = me.csrfToken || "";
     app.quota = me.quota;
     renderChrome();

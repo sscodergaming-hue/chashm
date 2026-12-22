@@ -1572,9 +1572,14 @@
       const err = await parseError(res);
       if (res.status === 401 && options.redirectOn401 !== false) {
         state.user = null; state.isAdmin = false; state.csrf = "";
-        if (location.pathname !== "/") {
+        // Panel pages are client-only; never bounce them to the public landing page.
+        const p = location.pathname || "/";
+        if (p !== "/" && p !== "/app" && p !== "/admin") {
           location.href = "/?next=" + encodeURIComponent(location.pathname + location.hash);
+        } else if (p === "/admin") {
+          location.href = "/app";
         }
+        // On /app we let the app show its own auth flow.
       }
       throw err;
     }

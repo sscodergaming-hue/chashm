@@ -134,6 +134,11 @@
             <label for="password">${escapeHtml(t("common.password"))}</label>
             ${pwField("password", "current-password")}
           </div>
+          <div class="field" id="totpField" hidden>
+            <label for="totpCode">${escapeHtml(t("sec.2faCode"))}</label>
+            <input class="input ltr" id="totpCode" name="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${escapeHtml(t("sec.2faCodePh"))}">
+            <span class="hint">${escapeHtml(t("auth.totpHint"))}</span>
+          </div>
           <label class="switch" style="font-weight:600"><input type="checkbox" id="remember" name="remember"><span>${escapeHtml(t("auth.remember"))}</span></label>
         ` : `
           <div class="field">
@@ -196,8 +201,10 @@
           if (modeNow === "login") {
             const identifier = root.querySelector("#identifier").value.trim();
             const password = root.querySelector("#password").value;
+            const totp = (root.querySelector("#totpCode") || {}).value ? root.querySelector("#totpCode").value.trim() : "";
             if (!identifier || !password) { showAuthError(errBox, t("auth.needFields")); return; }
             body = { identifier, password, remember: root.querySelector("#remember").checked };
+            if (totp) body.totp = totp;
           } else {
             const username = root.querySelector("#username").value.trim();
             const email = root.querySelector("#email").value.trim();
@@ -221,7 +228,13 @@
             if (pending) location.href = "/app#plans";
             else location.href = nextUrl();
           } catch (err) {
-            showAuthError(errBox, errText(err));
+            if (modeNow === "login" && err && err.code === "totp_required") {
+              const tf = root.querySelector("#totpField");
+              if (tf) { tf.hidden = false; const inp = root.querySelector("#totpCode"); if (inp) inp.focus(); }
+              showAuthError(errBox, errText(err));
+            } else {
+              showAuthError(errBox, errText(err));
+            }
             submit.disabled = false;
             submit.innerHTML = original;
           }

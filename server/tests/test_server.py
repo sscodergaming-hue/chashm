@@ -37,9 +37,26 @@ def png_bytes(color=(20, 120, 80), size=(120, 80)) -> bytes:
 
 class MockUpstream(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    last_payload = None
 
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        if self.path.rstrip("/").endswith("/models"):
+            body = json.dumps({"data": [{"id": "model-free"}, {"id": "model-plus"}, {"id": "model-pro"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        body = b'{"error":{"message":"not found"}}'
+        self.send_response(404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
@@ -48,18 +65,33 @@ class MockUpstream(BaseHTTPRequestHandler):
             payload = json.loads(raw.decode("utf-8"))
         except Exception:
             payload = {}
-        messages = payload.get("messages") or []
-        text = ""
-        for msg in messages:
-            content = msg.get("content")
-            if isinstance(content, str):
-                text += content
-            elif isinstance(content, list):
-                for part in content:
-                    if isinstance(part, dict) and part.get("type") == "text":
-                        text += part.get("text", "")
-        model = payload.get("model", "?")
-        if "FAIL_UPSTREAM" in text:
+        type(self).last_payload = payload
+        auth = self.headers.get("Authorization", "")
+        path = self.path
+        if auth != "Bearer test-upstream-key":
+            body = json.dumps({"error": {"message": "bad upstream key"}}).encode()
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        # detect failure trigger from path or message content
+        fail_trigger = path.endswith("/fail")
+        if not fail_trigger:
+            for msg in (payload.get("messages") or []):
+                content = msg.get("content")
+                if isinstance(content, str) and "FAIL_UPSTREAM" in content:
+                    fail_trigger = True
+                    break
+                if isinstance(content, list):
+                    for part in content:
+                        if isinstance(part, dict) and part.get("type") == "text" and "FAIL_UPSTREAM" in (part.get("text") or ""):
+                            fail_trigger = True
+                            break
+                if fail_trigger:
+                    break
+        if fail_trigger:
             body = json.dumps({"error": {"message": "mock upstream exploded"}}).encode()
             self.send_response(500)
             self.send_header("Content-Type", "application/json")
@@ -67,19 +99,18 @@ class MockUpstream(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if payload.get("stream"):
+        model = payload.get("model", "?")
+        if payload.get("stream", True):
+            chunks = []
+            for piece in ("Hel", "lo ", f"[{model}]"):
+                chunks.append(f"data: {json.dumps({'choices': [{'delta': {'content': piece}}]})}\n\n".encode())
+            chunks.append(b"data: [DONE]\n\n")
+            body = b"".join(chunks)
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Connection", "close")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            for piece in ("Hel", "lo ", f"[{model}]"):
-                chunk = json.dumps({"choices": [{"delta": {"content": piece}}]})
-                self.wfile.write(f"data: {chunk}\n\n".encode("utf-8"))
-                self.wfile.flush()
-            self.wfile.write(b"data: [DONE]\n\n")
-            self.wfile.flush()
-            self.close_connection = True
+            self.wfile.write(body)
         else:
             body = json.dumps({"choices": [{"message": {"role": "assistant", "content": f"Hello [{model}]"}}]}).encode()
             self.send_response(200)
@@ -87,6 +118,13 @@ class MockUpstream(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+
+def png_bytes(color=(20, 120, 80), size=(120, 80)) -> bytes:
+    img = Image.new("RGB", size, color)
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
 
 
 class Api:
@@ -899,5 +937,140 @@ class AdminTests(BaseCase):
         self.assertIn("no-store", health.headers.get("Cache-Control", ""))
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+
+    def test_admin_can_configure_per_plan_models_and_limits(self):
+        admin = self.make_admin()
+        r = admin.put("/api/admin/settings", json_body={
+            "upstream_model": "model-default",
+            "upstream_model_free": "model-free",
+            "upstream_model_plus": "model-plus",
+            "upstream_model_pro": "model-pro",
+            "max_tokens_free": 128,
+            "max_tokens_plus": 256,
+            "max_tokens_pro": 512,
+            "history_free": 4,
+            "history_plus": 8,
+            "history_pro": 16,
+        })
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        data = r.get_json()
+        self.assertEqual(data["upstream_model_free"], "model-free")
+        self.assertEqual(data["upstream_model_plus"], "model-plus")
+        self.assertEqual(data["max_tokens_free"], "128")
+        self.assertEqual(data["history_pro"], "16")
+
+        u = self.make_user("planmodel", email="planmodel@example.com")
+        MockUpstream.last_payload = None
+        r = u.post("/api/chat", json_body={
+            "stream": False,
+            "messages": [
+                {"role": "system", "content": "sys"},
+                {"role": "user", "content": "u1"},
+                {"role": "assistant", "content": "a1"},
+                {"role": "user", "content": "u2"},
+                {"role": "assistant", "content": "a2"},
+                {"role": "user", "content": "u3"},
+            ],
+        })
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertEqual(r.headers.get("X-Chashm-Model"), "model-free")
+        payload = MockUpstream.last_payload
+        self.assertEqual(payload["model"], "model-free")
+        self.assertEqual(payload["max_tokens"], 128)
+        msgs = payload["messages"]
+        self.assertEqual(msgs[0]["role"], "system")
+        self.assertLessEqual(len([m for m in msgs if m["role"] != "system"]), 4)
+        self.assertEqual(msgs[1]["role"], "user")
+
+    def test_admin_can_fetch_models_and_test_upstream(self):
+        admin = self.make_admin()
+        admin.put("/api/admin/settings", json_body={
+            "upstream_base_url": f"http://127.0.0.1:{self.upstream_port}/v1",
+            "upstream_model": "model-free",
+            "upstream_api_key": "test-upstream-key",
+        })
+        r = admin.get("/api/admin/upstream/models")
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        data = r.get_json()
+        self.assertIn("model-free", data["models"])
+        r = admin.post("/api/admin/upstream/test", json_body={"model": "model-free"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertTrue(r.get_json()["ok"])
+
+    def test_chat_rate_limit(self):
+        admin = self.make_admin()
+        # give user enough quota so rate limit (not quota) is what triggers
+        admin.put("/api/admin/plans/free", json_body={"quota": 100})
+        with mock.patch.dict(os.environ, {"CHASHM_CHAT_RATE_LIMIT": "2"}, clear=False):
+            client = self.make_user("ratelimit", email="ratelimit@example.com")
+            ok1 = client.post("/api/chat", json_body={"messages": [{"role": "user", "content": "hi"}], "stream": False})
+            ok2 = client.post("/api/chat", json_body={"messages": [{"role": "user", "content": "hi"}], "stream": False})
+            blocked = client.post("/api/chat", json_body={"messages": [{"role": "user", "content": "hi"}], "stream": False})
+        self.assertEqual(ok1.status_code, 200, ok1.get_data(as_text=True))
+        self.assertEqual(ok2.status_code, 200, ok2.get_data(as_text=True))
+        self.assertEqual(blocked.status_code, 429)
+        self.assertEqual(blocked.get_json()["code"], "rate_limited")
+
+    def test_totp_2fa_flow_and_logout_all(self):
+        client = self.make_user("totpuser", email="totp@example.com")
+        r = client.post("/api/auth/2fa/setup", json_body={"password": "Passw0rd!"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        secret = r.get_json()["secret"]
+        code = core.totp_code(secret)
+        r = client.post("/api/auth/2fa/enable", json_body={"code": code})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertTrue(r.get_json()["totpEnabled"])
+
+        fresh = Api(self.app)
+        r = fresh.login("totpuser", "Passw0rd!")
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(r.get_json()["code"], "totp_required")
+
+        r = fresh.post("/api/auth/login", json_body={"identifier": "totpuser", "password": "Passw0rd!", "totp": core.totp_code(secret)}, no_csrf=True)
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        fresh.csrf = r.get_json().get("csrfToken", "")
+
+        r = fresh.post("/api/auth/logout-all", json_body={})
+        self.assertEqual(r.status_code, 200)
+        self.assertGreaterEqual(r.get_json()["revoked"], 1)
+        r = fresh.get("/api/me", no_csrf=True)
+        self.assertEqual(r.status_code, 401)
+
+    def test_admin_reset_password_and_usage_export(self):
+        admin = self.make_admin()
+        user = self.make_user("resetme", email="resetme@example.com")
+        r = user.post("/api/chat", json_body={"messages": [{"role": "user", "content": "hello"}], "stream": False})
+        self.assertEqual(r.status_code, 200)
+
+        r = user.get("/api/me/usage")
+        self.assertEqual(r.status_code, 200)
+        data = r.get_json()
+        self.assertGreaterEqual(len(data["events"]), 1)
+        self.assertGreaterEqual(data["summary"]["ok"], 1)
+
+        r = user.get("/api/me/usage.csv")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/csv", r.headers.get("Content-Type", ""))
+        self.assertIn("created_at", r.get_data(as_text=True))
+
+        users = admin.get("/api/admin/users?q=resetme").get_json()["users"]
+        uid = users[0]["id"]
+        r = admin.post(f"/api/admin/users/{uid}/reset-password", json_body={})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        body = r.get_json()
+        self.assertTrue(body["generated"])
+        temp = body["temporaryPassword"]
+        self.assertTrue(len(temp) >= 8)
+
+        fresh = Api(self.app)
+        bad = fresh.login("resetme", "Passw0rd!")
+        self.assertEqual(bad.status_code, 401)
+        ok = fresh.login("resetme", temp)
+        self.assertEqual(ok.status_code, 200, ok.get_data(as_text=True))
+
+        r = admin.get("/api/admin/export/users.csv")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("username", r.get_data(as_text=True))
+        r = admin.get("/api/admin/export/payments.csv")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("ref_code", r.get_data(as_text=True))

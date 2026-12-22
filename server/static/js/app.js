@@ -96,7 +96,7 @@
     else if (name === "lens") { renderLens(); renderQuotaWidgets(); }
     else if (name === "plans") { ensurePlans(); loadPayments(); renderPlans(); }
     else if (name === "payments") { loadPayments(); }
-    else if (name === "security") { renderProfile(); loadSessions(); }
+    else if (name === "security") { renderProfile(); render2FA(); loadSessions(); loadUsage(); }
   }
 
   /* ====================================================================== quota widgets */
@@ -1095,6 +1095,113 @@
     } catch (err) { toast(errText(err), "err"); }
   }
 
+  function render2FA() {
+    const box = document.getElementById("twoFaBox");
+    const badge = document.getElementById("twoFaStatusBadge");
+    if (!box) return;
+    const on = !!(state.user && state.user.totpEnabled);
+    if (badge) { badge.className = "badge " + (on ? "badge-ok" : ""); badge.textContent = t(on ? "sec.2faStatusOn" : "sec.2faStatusOff"); }
+    if (on) {
+      box.innerHTML = `<form id="disable2faForm" class="stack" novalidate>
+        <div class="form-error" id="twoFaError" hidden></div>
+        <div class="form-grid">
+          <div class="field"><label for="twoFaDisablePw">${esc(t("sec.2faPassword"))}</label><input class="input" id="twoFaDisablePw" type="password" autocomplete="current-password"></div>
+          <div class="field"><label for="twoFaDisableCode">${esc(t("sec.2faCode"))}</label><input class="input ltr" id="twoFaDisableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${esc(t("sec.2faCodePh"))}"></div>
+        </div>
+        <div><button type="submit" class="btn btn-danger btn-sm">${icon("x")}<span>${esc(t("sec.2faDisable"))}</span></button></div>
+      </form>`;
+      const form = box.querySelector("#disable2faForm");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = box.querySelector("#twoFaError"); err.hidden = true;
+        const password = box.querySelector("#twoFaDisablePw").value;
+        const code = box.querySelector("#twoFaDisableCode").value.trim();
+        if (!password || !code) { err.textContent = t("common.required"); err.hidden = false; return; }
+        const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
+        try {
+          await api("/api/auth/2fa/disable", { method: "POST", body: { password, code }, redirectOn401: false });
+          await refreshMe(); render2FA(); toast(t("sec.2faDisabled"), "ok");
+        } catch (ex) { err.textContent = errText(ex); err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    } else {
+      box.innerHTML = `<div id="twoFaSetupArea" class="stack">
+        <div class="form-error" id="twoFaError" hidden></div>
+        <div class="field" style="max-width:420px"><label for="twoFaSetupPw">${esc(t("sec.2faPassword"))}</label><input class="input" id="twoFaSetupPw" type="password" autocomplete="current-password"></div>
+        <div><button type="button" class="btn btn-soft btn-sm" id="twoFaSetupBtn">${icon("shield")}<span>${esc(t("sec.2faSetup"))}</span></button></div>
+        <div id="twoFaSetupResult" hidden></div>
+      </div>`;
+      box.querySelector("#twoFaSetupBtn").addEventListener("click", async () => {
+        const err = box.querySelector("#twoFaError"); err.hidden = true;
+        const password = box.querySelector("#twoFaSetupPw").value;
+        if (!password) { err.textContent = t("sec.2faNeedPassword"); err.hidden = false; return; }
+        const btn = box.querySelector("#twoFaSetupBtn"); btn.disabled = true;
+        try {
+          const res = await api("/api/auth/2fa/setup", { method: "POST", body: { password }, redirectOn401: false });
+          const area = box.querySelector("#twoFaSetupResult");
+          area.hidden = false;
+          area.innerHTML = `<div class="alert alert-info small">${esc(t("sec.2faScan"))}</div>
+            <div class="kv mt-1">
+              <div class="kv-row"><span class="k">${esc(t("sec.2faSecret"))}</span><span class="v ltr"><code id="twoFaSecretText">${esc(res.secret || "")}</code> <button type="button" class="btn btn-sm" id="copyTwoFaSecret">${icon("copy")}</button></span></div>
+              <div class="kv-row"><span class="k">${esc(t("sec.2faUri"))}</span><span class="v ltr" style="word-break:break-all;font-size:.78rem">${esc(res.otpauthUri || "")}</span></div>
+            </div>
+            <form id="enable2faForm" class="row mt-2" style="gap:.6rem;flex-wrap:wrap;align-items:end">
+              <div class="field" style="min-width:180px"><label for="twoFaEnableCode">${esc(t("sec.2faCode"))}</label><input class="input ltr" id="twoFaEnableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${esc(t("sec.2faCodePh"))}"></div>
+              <button type="submit" class="btn btn-primary btn-sm">${icon("check")}<span>${esc(t("sec.2faEnable"))}</span></button>
+            </form>`;
+          area.querySelector("#copyTwoFaSecret").addEventListener("click", () => C.copyText(res.secret || "", t("common.copied")));
+          area.querySelector("#enable2faForm").addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            err.hidden = true;
+            const code = area.querySelector("#twoFaEnableCode").value.trim();
+            if (!code) { err.textContent = t("common.required"); err.hidden = false; return; }
+            const b = area.querySelector("button[type=submit]"); b.disabled = true;
+            try {
+              await api("/api/auth/2fa/enable", { method: "POST", body: { code }, redirectOn401: false });
+              await refreshMe(); render2FA(); toast(t("sec.2faEnabled"), "ok");
+            } catch (ex) { err.textContent = errText(ex); err.hidden = false; b.disabled = false; }
+          });
+        } catch (ex) { err.textContent = errText(ex); err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    }
+  }
+
+  async function loadUsage() {
+    const box = document.getElementById("usageTable");
+    if (!box) return;
+    box.innerHTML = `<div class="loading-block"><span class="spinner"></span><span>${esc(t("common.loading"))}</span></div>`;
+    try {
+      const data = await api("/api/me/usage?limit=50", { redirectOn401: false });
+      const events = data.events || [];
+      const sum = data.summary || {};
+      const summary = document.getElementById("usageSummary");
+      if (summary) summary.textContent = t("sec.usageSummary", { ok: formatNumber(sum.ok || 0), refunded: formatNumber(sum.refunded || 0) });
+      if (!events.length) { box.innerHTML = `<div class="empty">${icon("chart")}<div>${esc(t("sec.usageEmpty"))}</div></div>`; return; }
+      box.innerHTML = `<div class="table-scroll"><table class="pay-table"><thead><tr>
+        <th>${esc(t("common.time"))}</th><th>${esc(t("common.status"))}</th><th>${esc(t("sec.usageModel"))}</th><th>${esc(t("sec.usagePeriod"))}</th>
+      </tr></thead><tbody>${events.map((ev) => `<tr>
+        <td class="small nowrap">${esc(fmtDateTime(ev.created_at))}</td>
+        <td>${ev.status === "ok" ? `<span class="badge badge-ok">${esc(t("sec.usageOk"))}</span>` : ev.status === "refunded" ? `<span class="badge badge-warn">${esc(t("sec.usageRefunded"))}</span>` : `<span class="badge">${esc(ev.status || "")}</span>`}</td>
+        <td class="ltr small">${esc(ev.model || "—")}</td>
+        <td class="ltr small">${esc(ev.period_key || "—")}</td>
+      </tr>`).join("")}</tbody></table></div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="empty">${icon("alert")}<div>${esc(errText(err))}</div></div>`;
+    }
+  }
+
+  async function logoutAll() {
+    const ok = await confirmDialog({ title: t("sec.logoutAll"), body: t("sec.logoutAllConfirm"), confirmText: t("sec.logoutAll"), danger: true });
+    if (!ok) return;
+    try {
+      await api("/api/auth/logout-all", { method: "POST", redirectOn401: false });
+      toast(t("sec.logoutAllDone"), "ok");
+      state.user = null; state.csrf = ""; state.isAdmin = false;
+      location.href = "/";
+    } catch (err) { toast(errText(err), "err"); }
+  }
+
   async function changePassword(e) {
     e.preventDefault();
     const errBox = document.getElementById("pwError");
@@ -1160,6 +1267,7 @@
     renderDashboardPayments();
     renderDashboard();
     renderProfile();
+    render2FA();
     renderSessions();
     initLensLang();
     renderLens();
@@ -1170,6 +1278,8 @@
     document.getElementById("sideLogout").addEventListener("click", logout);
     document.getElementById("topLogout").addEventListener("click", logout);
     document.getElementById("pwForm").addEventListener("submit", changePassword);
+    const logoutAllBtn = document.getElementById("logoutAllBtn");
+    if (logoutAllBtn) logoutAllBtn.addEventListener("click", logoutAll);
     document.getElementById("paymentsRefresh").addEventListener("click", () => { loadPayments(); toast(t("common.loading"), "ok"); });
     bindLens();
     renderQuotaWidgets();

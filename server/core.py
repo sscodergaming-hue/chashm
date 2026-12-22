@@ -6,16 +6,21 @@ so that lexicographic SQLite comparisons are safe.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
 import sqlite3
+import struct
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import quote
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -29,6 +34,9 @@ SESSION_DAYS = 30
 SESSION_DAYS_SHORT = 7
 MAX_LOGIN_FAILURES = 8
 LOGIN_WINDOW_MINUTES = 15
+CHAT_RATE_LIMIT_PER_MINUTE = 20
+DEFAULT_MAX_TOKENS = {"free": 400, "plus": 800, "pro": 1600}
+DEFAULT_HISTORY_MESSAGES = {"free": 6, "plus": 12, "pro": 24}
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 CARD_DIGITS_RE = re.compile(r"^\d{16}$")
@@ -95,8 +103,16 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "support_contact": "",
     "upstream_base_url": "https://api.gapgpt.ir/v1",
     "upstream_model": "",
+    "upstream_model_free": "",
+    "upstream_model_plus": "",
     "upstream_model_pro": "",
     "upstream_api_key": "",
+    "max_tokens_free": "400",
+    "max_tokens_plus": "800",
+    "max_tokens_pro": "1600",
+    "history_free": "6",
+    "history_plus": "12",
+    "history_pro": "24",
 }
 PUBLIC_PAYMENT_KEYS = (
     "card_number", "card_holder", "bank_name", "payment_note_fa",
@@ -116,7 +132,9 @@ CREATE TABLE IF NOT EXISTS users (
     plan_expires_at TEXT,
     disabled INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    last_login_at TEXT
+    last_login_at TEXT,
+    totp_secret TEXT,
+    totp_enabled INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -276,10 +294,26 @@ def connect_db(path: str | os.PathLike) -> sqlite3.Connection:
     return db
 
 
+def _ensure_columns(db: sqlite3.Connection) -> None:
+    """Add columns introduced after the first release to existing databases."""
+    migrations = {
+        "users": (
+            ("totp_secret", "TEXT"),
+            ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
+        ),
+    }
+    for table, columns in migrations.items():
+        existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+        for name, decl in columns:
+            if name not in existing:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+
+
 def init_db(path: str | os.PathLike) -> None:
     db = connect_db(path)
     try:
         db.executescript(SCHEMA)
+        _ensure_columns(db)
         with transaction(db, immediate=True):
             for plan in DEFAULT_PLANS:
                 exists = db.execute("SELECT 1 FROM plans WHERE id = ?", (plan["id"],)).fetchone()
@@ -346,15 +380,128 @@ def payment_info_public(settings: dict[str, str]) -> dict[str, Any]:
     return info
 
 
-def upstream_config(db: sqlite3.Connection) -> dict[str, str]:
-    """Resolve upstream credentials. Environment variables win over database settings."""
+def _env_or_setting(env_name: str, settings: dict[str, str], key: str, default: str = "") -> str:
+    env_value = os.environ.get(env_name)
+    if env_value is not None and env_value.strip():
+        return env_value.strip()
+    return str(settings.get(key) or default or "").strip()
+
+
+def _int_setting(settings: dict[str, str], key: str, default: int, low: int, high: int) -> int:
+    try:
+        value = int(str(settings.get(key, default)).strip())
+    except Exception:
+        value = default
+    return max(low, min(high, value))
+
+
+def upstream_config(db: sqlite3.Connection) -> dict[str, Any]:
+    """Resolve upstream credentials and per-plan AI limits.
+
+    Environment variables win over database settings. Plan-specific models are
+    intentionally allowed to be empty so the default ``model`` is used instead.
+    """
     s = get_settings(db, include_secret=True)
-    return {
-        "api_key": (os.environ.get("CHASHM_UPSTREAM_API_KEY") or s.get("upstream_api_key") or "").strip(),
-        "base_url": (os.environ.get("CHASHM_UPSTREAM_BASE_URL") or s.get("upstream_base_url") or "").strip(),
-        "model": (os.environ.get("CHASHM_UPSTREAM_MODEL") or s.get("upstream_model") or "").strip(),
-        "model_pro": (os.environ.get("CHASHM_UPSTREAM_MODEL_PRO") or s.get("upstream_model_pro") or "").strip(),
+    cfg: dict[str, Any] = {
+        "api_key": _env_or_setting("CHASHM_UPSTREAM_API_KEY", s, "upstream_api_key"),
+        "base_url": _env_or_setting("CHASHM_UPSTREAM_BASE_URL", s, "upstream_base_url"),
+        "model": _env_or_setting("CHASHM_UPSTREAM_MODEL", s, "upstream_model"),
+        "model_free": _env_or_setting("CHASHM_UPSTREAM_MODEL_FREE", s, "upstream_model_free"),
+        "model_plus": _env_or_setting("CHASHM_UPSTREAM_MODEL_PLUS", s, "upstream_model_plus"),
+        "model_pro": _env_or_setting("CHASHM_UPSTREAM_MODEL_PRO", s, "upstream_model_pro"),
     }
+    for plan_id in PLAN_IDS:
+        cfg[f"max_tokens_{plan_id}"] = _int_setting(
+            s, f"max_tokens_{plan_id}", DEFAULT_MAX_TOKENS[plan_id], 64, 8192
+        )
+        cfg[f"history_{plan_id}"] = _int_setting(
+            s, f"history_{plan_id}", DEFAULT_HISTORY_MESSAGES[plan_id], 2, 64
+        )
+    return cfg
+
+
+def model_for_plan(cfg: dict[str, Any], plan_id: str) -> str:
+    key = {"free": "model_free", "plus": "model_plus", "pro": "model_pro"}.get(plan_id, "model_free")
+    return str(cfg.get(key) or cfg.get("model") or "").strip()
+
+
+def max_tokens_for_plan(cfg: dict[str, Any], plan_id: str) -> int:
+    key = f"max_tokens_{plan_id if plan_id in PLAN_IDS else 'free'}"
+    try:
+        value = int(cfg.get(key, DEFAULT_MAX_TOKENS.get(plan_id, 400)))
+    except Exception:
+        value = 400
+    return max(64, min(8192, value))
+
+
+def history_for_plan(cfg: dict[str, Any], plan_id: str) -> int:
+    key = f"history_{plan_id if plan_id in PLAN_IDS else 'free'}"
+    try:
+        value = int(cfg.get(key, DEFAULT_HISTORY_MESSAGES.get(plan_id, 6)))
+    except Exception:
+        value = 6
+    return max(2, min(64, value))
+
+
+# ---------------------------------------------------------------------------
+# TOTP (RFC 6238, SHA-1, 30s steps, 6 digits) — stdlib only
+# ---------------------------------------------------------------------------
+def totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def _totp_key(secret: str) -> bytes:
+    clean = re.sub(r"[\s-]", "", str(secret or "")).upper()
+    padding = "=" * ((8 - len(clean) % 8) % 8)
+    return base64.b32decode(clean + padding, casefold=True)
+
+
+def totp_code(secret: str, at: float | None = None, step: int = 30, digits: int = 6) -> str:
+    key = _totp_key(secret)
+    counter = int((time.time() if at is None else at) // step)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    number = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return str(number % (10 ** digits)).zfill(digits)
+
+
+def verify_totp(secret: str, code: Any, window: int = 1, at: float | None = None) -> bool:
+    if not isinstance(code, str):
+        return False
+    clean = re.sub(r"\s", "", code)
+    if not re.fullmatch(r"\d{6}", clean):
+        return False
+    try:
+        key = _totp_key(secret)
+    except Exception:
+        return False
+    now = time.time() if at is None else at
+    for offset in range(-window, window + 1):
+        try:
+            candidate = totp_code(secret, at=now + offset * 30)
+        except Exception:
+            return False
+        if hmac.compare_digest(candidate, clean):
+            return True
+    return False
+
+
+def totp_uri(secret: str, account: str, issuer: str = "Chashm") -> str:
+    label = quote(f"{issuer}:{account}", safe="")
+    params = (
+        f"secret={quote(str(secret), safe='')}"
+        f"&issuer={quote(issuer, safe='')}"
+        "&algorithm=SHA1&digits=6&period=30"
+    )
+    return f"otpauth://totp/{label}?{params}"
+
+
+def csv_safe(value: Any) -> str:
+    """Neutralize spreadsheet formula injection in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -376,7 +523,11 @@ def password_problem(password: Any) -> str | None:
         return "password_invalid"
     if len(password) < 8 or len(password) > 128:
         return "password_length"
-    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+    if (
+        not re.search(r"[A-Z]", password)
+        or not re.search(r"[a-z]", password)
+        or not re.search(r"\d", password)
+    ):
         return "password_weak"
     return None
 
@@ -395,6 +546,13 @@ def email_problem(email: Any, required: bool = False) -> str | None:
     return None
 
 
+def _row_get(row: sqlite3.Row | dict, key: str, default: Any = None) -> Any:
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return default
+
+
 def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
     return {
         "id": row["id"],
@@ -407,6 +565,7 @@ def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
         "disabled": bool(row["disabled"]),
         "created_at": row["created_at"],
         "last_login_at": row["last_login_at"],
+        "totp_enabled": bool(_row_get(row, "totp_enabled", 0)),
     }
 
 

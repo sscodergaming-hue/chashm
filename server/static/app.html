@@ -207,8 +207,31 @@
             </div>
           </div>
           <div class="card mt-2">
-            <div class="card-title"><span data-icon="monitor"></span><span data-i18n="sec.sessions">دستگاه‌ها و نشست‌های فعال</span></div>
-            <div id="secSessions"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+            <div class="row between" style="gap:.6rem;flex-wrap:wrap">
+              <div>
+                <div class="card-title" style="margin-bottom:.2rem"><span data-icon="shield"></span><span data-i18n="sec.2fa">احراز هویت دومرحله‌ای</span></div>
+                <p class="muted small" style="margin:0" data-i18n="sec.2faSub">با کد ۶ رقمی اپ احراز هویت ورود را امن‌تر کنید.</p>
+              </div>
+              <span class="badge" id="twoFaStatusBadge">—</span>
+            </div>
+            <div id="twoFaBox" class="mt-2"></div>
+          </div>
+          <div class="card mt-2">
+            <div class="row between" style="gap:.6rem;flex-wrap:wrap">
+              <div class="card-title" style="margin-bottom:0"><span data-icon="monitor"></span><span data-i18n="sec.sessions">دستگاه‌ها و نشست‌های فعال</span></div>
+              <button type="button" class="btn btn-sm btn-danger" id="logoutAllBtn"><span data-icon="logout"></span><span data-i18n="sec.logoutAll">خروج از همهٔ دستگاه‌ها</span></button>
+            </div>
+            <div id="secSessions" class="mt-2"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+          </div>
+          <div class="card mt-2">
+            <div class="row between" style="gap:.6rem;flex-wrap:wrap">
+              <div>
+                <div class="card-title" style="margin-bottom:.2rem"><span data-icon="chart"></span><span data-i18n="sec.usage">سابقهٔ مصرف</span></div>
+                <p class="muted small" style="margin:0" id="usageSummary" data-i18n="sec.usageSub">آخرین جستجوهای انجام‌شده با حساب شما.</p>
+              </div>
+              <a class="btn btn-sm" href="/api/me/usage.csv" id="usageExportBtn"><span data-icon="download"></span><span data-i18n="sec.exportCsv">خروجی CSV</span></a>
+            </div>
+            <div id="usageTable" class="mt-2"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
           </div>
         </section>
       </main>

@@ -11,6 +11,7 @@ Run locally:  python3 -m server.app    (or use gunicorn: server.app:app)
 """
 from __future__ import annotations
 
+import csv
 import hmac
 import io
 import json
@@ -29,8 +30,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import core
-from .upstream import (MessageError, error_detail, open_upstream, sanitize_messages,
-                       valid_upstream_url)
+from .upstream import (MessageError, error_detail, list_upstream_models, open_upstream,
+                       probe_upstream, sanitize_messages, trim_history, valid_upstream_url)
 
 try:  # Pillow is only needed for receipt processing
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -165,6 +166,14 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 fail(403, "csrf_invalid", "Invalid or missing CSRF token.")
         if admin and user["role"] != "admin":
             fail(403, "admin_required", "Administrator access is required.")
+        last_seen = core.parse_iso(session["last_seen_at"])
+        if last_seen is None or (core.utcnow() - last_seen).total_seconds() > 60:
+            try:
+                with core.transaction(conn, immediate=True):
+                    conn.execute("UPDATE sessions SET last_seen_at = ? WHERE id = ?",
+                                 (core.iso(), session["id"]))
+            except Exception:
+                pass
         return user, session, via_cookie
 
     def me_payload(conn: sqlite3.Connection, user: sqlite3.Row, session: sqlite3.Row) -> dict[str, Any]:
@@ -183,6 +192,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             "isAdmin": user["role"] == "admin",
             "csrfToken": session["csrf_token"],
             "sessionKind": session["kind"],
+            "totpEnabled": bool(user["totp_enabled"]),
         }
 
     def set_session_cookie(resp: Response, raw_token: str, remember: bool) -> Response:
@@ -224,7 +234,16 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         except Exception:
             log.exception("could not record login attempt")
 
-    def verify_credentials(conn: sqlite3.Connection, identifier: Any, password: Any) -> sqlite3.Row:
+    def fail_password_problem(problem: str) -> None:
+        if problem == "password_length":
+            fail(400, "password_length", "Password must be between 8 and 128 characters.")
+        if problem == "password_invalid":
+            fail(400, "password_invalid", "Password is invalid.")
+        fail(400, "password_weak",
+             "Password must contain uppercase and lowercase letters and at least one digit.")
+
+    def verify_credentials(conn: sqlite3.Connection, identifier: Any, password: Any,
+                           totp: Any = "") -> sqlite3.Row:
         ident = identifier.strip() if isinstance(identifier, str) else ""
         if not ident or not isinstance(password, str) or len(password) > 512:
             fail(400, "credentials_required", "Username/email and password are required.")
@@ -241,6 +260,12 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         if user["disabled"]:
             record_login(conn, ident, ip, False)
             fail(403, "account_disabled", "This account has been disabled. Contact support.")
+        if user["totp_enabled"]:
+            if not isinstance(totp, str) or not totp.strip():
+                fail(401, "totp_required", "Enter the 6-digit code from your authenticator app.")
+            if not core.verify_totp(user["totp_secret"] or "", totp):
+                record_login(conn, ident, ip, False)
+                fail(401, "totp_invalid", "The two-factor authentication code is invalid.")
         record_login(conn, ident, ip, True)
         with core.transaction(conn, immediate=True):
             conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (core.iso(), user["id"]))
@@ -293,6 +318,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
+        resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        resp.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
@@ -351,7 +379,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "chashm", "version": "2.0.0"})
+        return jsonify({"status": "ok", "service": "chashm", "version": "2.1.0"})
 
     @app.get("/api/plans")
     def plans_public():
@@ -373,9 +401,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         username = username.strip()
         problem = core.password_problem(data.get("password"))
         if problem:
-            if problem == "password_length":
-                fail(400, problem, "Password must be between 8 and 128 characters.")
-            fail(400, problem, "Password must contain at least one letter and one digit.")
+            fail_password_problem(problem)
         problem = core.email_problem(data.get("email"), required=False)
         if problem:
             fail(400, problem, "Please enter a valid email address.")
@@ -426,12 +452,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         conn = db()
         data = json_body()
         remember = bool(data.get("remember"))
-        user = verify_credentials(conn, data.get("identifier"), data.get("password"))
+        user = verify_credentials(conn, data.get("identifier"), data.get("password"), data.get("totp"))
         raw, _csrf = core.create_session(
             conn, user["id"], kind="web", remember=remember, ip=client_ip(),
             user_agent=request.headers.get("User-Agent", ""),
         )
         session = core.session_for_token(conn, raw)
+        try:
+            with core.transaction(conn, immediate=True):
+                core.add_audit(conn, user, "auth.login", target=f"user:{user['id']}", detail="kind=web",
+                               ip=client_ip())
+        except Exception:
+            log.exception("could not write login audit")
         resp = jsonify(me_payload(conn, user, session))
         return set_session_cookie(resp, raw, remember=remember)
 
@@ -441,12 +473,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         conn = db()
         data = json_body()
         remember = bool(data.get("remember", True))
-        user = verify_credentials(conn, data.get("identifier"), data.get("password"))
+        user = verify_credentials(conn, data.get("identifier"), data.get("password"), data.get("totp"))
         raw, _csrf = core.create_session(
             conn, user["id"], kind="native", remember=remember, ip=client_ip(),
             user_agent=request.headers.get("User-Agent", ""),
         )
         session = core.session_for_token(conn, raw)
+        try:
+            with core.transaction(conn, immediate=True):
+                core.add_audit(conn, user, "auth.login", target=f"user:{user['id']}", detail="kind=native",
+                               ip=client_ip())
+        except Exception:
+            log.exception("could not write login audit")
         payload = me_payload(conn, user, session)
         payload["token"] = raw
         return jsonify(payload)
@@ -456,9 +494,84 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         conn = db()
         user, session, _via_cookie = auth()
         core.delete_session(conn, session["id"])
+        try:
+            with core.transaction(conn, immediate=True):
+                core.add_audit(conn, user, "auth.logout", target=f"user:{user['id']}", ip=client_ip())
+        except Exception:
+            log.exception("could not write logout audit")
         resp = jsonify({"ok": True})
         resp.delete_cookie(COOKIE_NAME, path="/")
         return resp
+
+    @app.post("/api/auth/logout-all")
+    def auth_logout_all():
+        conn = db()
+        user, _session, _via_cookie = auth()
+        with core.transaction(conn, immediate=True):
+            cur = conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+            revoked = cur.rowcount
+            core.add_audit(conn, user, "auth.logout_all", target=f"user:{user['id']}",
+                           detail=f"revoked={revoked}", ip=client_ip())
+        resp = jsonify({"ok": True, "revoked": revoked})
+        resp.delete_cookie(COOKIE_NAME, path="/")
+        return resp
+
+    @app.post("/api/auth/2fa/setup")
+    def auth_2fa_setup():
+        conn = db()
+        user, _session, _via_cookie = auth()
+        data = json_body()
+        password = data.get("password")
+        if not isinstance(password, str) or not core.verify_password(user["password_hash"], password):
+            fail(400, "current_password_wrong", "Your current password is incorrect.")
+        if user["totp_enabled"]:
+            fail(409, "totp_already_enabled", "Two-factor authentication is already enabled.")
+        secret = core.totp_secret()
+        with core.transaction(conn, immediate=True):
+            conn.execute("UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?",
+                         (secret, user["id"]))
+            core.add_audit(conn, user, "auth.2fa_setup", target=f"user:{user['id']}", ip=client_ip())
+        return jsonify({
+            "secret": secret,
+            "otpauthUri": core.totp_uri(secret, user["username"]),
+            "issuer": "Chashm",
+            "account": user["username"],
+        })
+
+    @app.post("/api/auth/2fa/enable")
+    def auth_2fa_enable():
+        conn = db()
+        user, session, _via_cookie = auth()
+        data = json_body()
+        if user["totp_enabled"]:
+            fail(409, "totp_already_enabled", "Two-factor authentication is already enabled.")
+        if not user["totp_secret"]:
+            fail(400, "totp_setup_required", "Start two-factor setup first.")
+        if not core.verify_totp(user["totp_secret"], data.get("code")):
+            fail(400, "totp_invalid", "The two-factor authentication code is invalid.")
+        with core.transaction(conn, immediate=True):
+            conn.execute("UPDATE users SET totp_enabled = 1 WHERE id = ?", (user["id"],))
+            conn.execute("DELETE FROM sessions WHERE user_id = ? AND id != ?", (user["id"], session["id"]))
+            core.add_audit(conn, user, "auth.2fa_enabled", target=f"user:{user['id']}", ip=client_ip())
+        return jsonify({"ok": True, "totpEnabled": True,
+                        "message": "Two-factor authentication enabled. Other sessions were signed out."})
+
+    @app.post("/api/auth/2fa/disable")
+    def auth_2fa_disable():
+        conn = db()
+        user, _session, _via_cookie = auth()
+        data = json_body()
+        if not user["totp_enabled"]:
+            fail(409, "totp_not_enabled", "Two-factor authentication is not enabled.")
+        password = data.get("password")
+        if not isinstance(password, str) or not core.verify_password(user["password_hash"], password):
+            fail(400, "current_password_wrong", "Your current password is incorrect.")
+        if not core.verify_totp(user["totp_secret"] or "", data.get("code")):
+            fail(400, "totp_invalid", "The two-factor authentication code is invalid.")
+        with core.transaction(conn, immediate=True):
+            conn.execute("UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?", (user["id"],))
+            core.add_audit(conn, user, "auth.2fa_disabled", target=f"user:{user['id']}", ip=client_ip())
+        return jsonify({"ok": True, "totpEnabled": False})
 
     @app.get("/api/me")
     def me():
@@ -477,9 +590,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             fail(400, "current_password_wrong", "Your current password is incorrect.")
         problem = core.password_problem(new)
         if problem:
-            if problem == "password_length":
-                fail(400, problem, "Password must be between 8 and 128 characters.")
-            fail(400, problem, "Password must contain at least one letter and one digit.")
+            fail_password_problem(problem)
         if current == new:
             fail(400, "password_same", "The new password must be different from the current one.")
         with core.transaction(conn, immediate=True):
@@ -526,6 +637,60 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         if sid == session["id"] and via_cookie:
             resp.delete_cookie(COOKIE_NAME, path="/")
         return resp
+
+    def _parse_limit(default: int = 50, high: int = 200) -> int:
+        try:
+            return max(1, min(high, int(request.args.get("limit", default))))
+        except Exception:
+            return default
+
+    def _csv_response(header: list[str], rows: list[list[Any]], filename: str) -> Response:
+        buf = io.StringIO()
+        buf.write("\ufeff")
+        writer = csv.writer(buf)
+        writer.writerow([core.csv_safe(h) for h in header])
+        for row in rows:
+            writer.writerow([core.csv_safe(v) for v in row])
+        resp = Response(buf.getvalue(), mimetype="text/csv; charset=utf-8")
+        resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.get("/api/me/usage")
+    def my_usage():
+        conn = db()
+        user, _session, _via = auth()
+        limit = _parse_limit(50, 200)
+        rows = conn.execute(
+            "SELECT id, created_at, model, status, period_key FROM usage_events "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], limit),
+        ).fetchall()
+        ok = conn.execute(
+            "SELECT COUNT(*) AS c FROM usage_events WHERE user_id = ? AND status = 'ok'",
+            (user["id"],),
+        ).fetchone()["c"]
+        refunded = conn.execute(
+            "SELECT COUNT(*) AS c FROM usage_events WHERE user_id = ? AND status = 'refunded'",
+            (user["id"],),
+        ).fetchone()["c"]
+        return jsonify({
+            "events": [dict(r) for r in rows],
+            "summary": {"ok": int(ok), "refunded": int(refunded)},
+        })
+
+    @app.get("/api/me/usage.csv")
+    def my_usage_csv():
+        conn = db()
+        user, _session, _via = auth()
+        rows = conn.execute(
+            "SELECT created_at, status, model, period_key FROM usage_events "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT 5000", (user["id"],),
+        ).fetchall()
+        return _csv_response(
+            ["created_at", "status", "model", "period_key"],
+            [[r["created_at"], r["status"], r["model"] or "", r["period_key"] or ""] for r in rows],
+            "chashm-usage.csv",
+        )
 
     # ======================================================================
     # payments (user side)
@@ -788,20 +953,41 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         stream = bool(data.get("stream", True))
 
         up = core.upstream_config(conn)
-        if not up["api_key"] or not up["base_url"] or not up["model"]:
+        if not up["api_key"] or not up["base_url"]:
             fail(503, "upstream_not_configured", "The AI service has not been configured by the administrator yet.")
         if not valid_upstream_url(up["base_url"]):
             fail(503, "upstream_not_configured", "The AI service URL is invalid.")
+        try:
+            rate_limit = int(os.environ.get("CHASHM_CHAT_RATE_LIMIT") or core.CHAT_RATE_LIMIT_PER_MINUTE)
+        except Exception:
+            rate_limit = core.CHAT_RATE_LIMIT_PER_MINUTE
+        rate_limit = max(1, min(10000, rate_limit))
 
         db_path = current_app.config["DB_PATH"]
         quota_after: dict[str, Any] = {}
+        history_limit = core.DEFAULT_HISTORY_MESSAGES["free"]
+        max_tokens = 400
         with core.transaction(conn, immediate=True):
             state = core.quota_state(conn, user)
             if state["quota_used"] >= state["quota_limit"]:
                 fail(402, "quota_exceeded",
                      "Your search quota is finished. Upgrade your plan to keep going.",
                      quota=state)
-            model = up["model_pro"] if state["plan_id"] == "pro" and up.get("model_pro") else up["model"]
+            minute_ago = core.iso(core.utcnow() - timedelta(seconds=60))
+            recent = conn.execute(
+                "SELECT COUNT(*) AS c FROM usage_events WHERE user_id = ? AND created_at >= ? "
+                "AND status != 'refunded'", (user["id"], minute_ago),
+            ).fetchone()["c"]
+            if recent >= rate_limit:
+                fail(429, "rate_limited",
+                     "Too many searches in a short time. Please wait a minute and try again.",
+                     retry_after=60)
+            model = core.model_for_plan(up, state["plan_id"])
+            if not model:
+                fail(503, "upstream_not_configured",
+                     "No AI model is configured for your plan yet. Contact the administrator.")
+            max_tokens = core.max_tokens_for_plan(up, state["plan_id"])
+            history_limit = core.history_for_plan(up, state["plan_id"])
             cur = conn.execute(
                 "INSERT INTO usage_events (user_id, created_at, model, status, period_key) VALUES (?, ?, ?, 'reserved', ?)",
                 (user["id"], core.iso(), model, state["period_key"]),
@@ -810,6 +996,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             quota_after = dict(state)
             quota_after["quota_used"] = state["quota_used"] + 1
             quota_after["quota_remaining"] = max(0, state["quota_limit"] - state["quota_used"] - 1)
+        messages = trim_history(messages, history_limit)
 
         def refund_usage() -> None:
             try:
@@ -835,7 +1022,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
         up_cfg = dict(up, model=model)
         try:
-            up_conn, up_resp = open_upstream(up_cfg, messages, stream=stream)
+            up_conn, up_resp = open_upstream(up_cfg, messages, stream=stream, max_tokens=max_tokens)
         except Exception as exc:
             refund_usage()
             fail(502, "upstream_unreachable", f"Could not reach the AI service: {str(exc)[:120]}")
@@ -1250,6 +1437,123 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                            detail=f"price={price} quota={quota} period={period} active={active}", ip=client_ip())
         return jsonify({"plan": dict(core.get_plan(conn, plan_id))})
 
+    @app.post("/api/admin/users/<int:uid>/reset-password")
+    def admin_user_reset_password(uid: int):
+        conn = db()
+        admin, _session, _via = auth(admin=True)
+        data = json_body()
+        generated = False
+        supplied = data.get("password")
+        if supplied in (None, ""):
+            password = "Ch-" + secrets.token_urlsafe(9) + "9aZ!"
+            generated = True
+        else:
+            if not isinstance(supplied, str):
+                fail(400, "password_invalid", "Password is invalid.")
+            problem = core.password_problem(supplied)
+            if problem:
+                fail_password_problem(problem)
+            password = supplied
+        with core.transaction(conn, immediate=True):
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            if target is None:
+                fail(404, "user_not_found", "User not found.")
+            if uid == admin["id"]:
+                fail(400, "cannot_modify_self", "Use change-password to update your own password.")
+            conn.execute(
+                "UPDATE users SET password_hash = ?, totp_secret = NULL, totp_enabled = 0 WHERE id = ?",
+                (core.hash_password(password), uid),
+            )
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            core.add_audit(conn, admin, "admin.password_reset", target=f"user:{uid}",
+                           detail=f"username={target['username']}" + (" generated=1" if generated else ""),
+                           ip=client_ip())
+        payload: dict[str, Any] = {
+            "ok": True, "userId": uid, "username": target["username"],
+            "generated": generated, "totpReset": True,
+        }
+        if generated:
+            payload["temporaryPassword"] = password
+        return jsonify(payload)
+
+    @app.get("/api/admin/upstream/models")
+    def admin_upstream_models():
+        conn = db()
+        auth(admin=True)
+        up = core.upstream_config(conn)
+        if not up["api_key"] or not up["base_url"] or not valid_upstream_url(up["base_url"]):
+            fail(400, "upstream_not_configured", "Save the AI service URL and API key first.")
+        try:
+            models = list_upstream_models({"base_url": up["base_url"], "api_key": up["api_key"]})
+        except Exception as exc:
+            fail(502, "upstream_error", "Could not fetch models: " + str(exc)[:180])
+        return jsonify({"models": models, "count": len(models)})
+
+    @app.post("/api/admin/upstream/test")
+    def admin_upstream_test():
+        conn = db()
+        auth(admin=True)
+        data = request.get_json(silent=True) or {}
+        up = core.upstream_config(conn)
+        base = up["base_url"]
+        key = up["api_key"]
+        cfg = dict(up)
+        if isinstance(data.get("base_url"), str) and data["base_url"].strip():
+            base = data["base_url"].strip().rstrip("/")
+        if isinstance(data.get("api_key"), str) and data["api_key"].strip():
+            key = data["api_key"].strip()
+        for field in ("model", "model_free", "model_plus", "model_pro"):
+            if isinstance(data.get(field), str) and data[field].strip():
+                cfg[field] = data[field].strip()
+            elif isinstance(data.get(field), str):
+                cfg[field] = ""
+        model = (str(data.get("model") or "").strip()
+                 or core.model_for_plan(cfg, "plus") or cfg.get("model") or "")
+        if not base or not key or not model:
+            fail(400, "upstream_not_configured", "Base URL, API key and at least one model are required.")
+        if not valid_upstream_url(base):
+            fail(400, "setting_invalid", "Upstream base URL must start with http:// or https://.")
+        result = probe_upstream({"base_url": base, "api_key": key, "model": model})
+        return jsonify(result)
+
+    @app.get("/api/admin/export/users.csv")
+    def admin_export_users_csv():
+        conn = db()
+        auth(admin=True)
+        rows = []
+        for u in conn.execute("SELECT * FROM users ORDER BY id ASC").fetchall():
+            quota = core.quota_state(conn, u)
+            rows.append([
+                u["id"], u["username"], u["email"] or "", u["role"], quota["plan_id"],
+                u["plan_started_at"] or "", quota["plan_expires_at"] or "",
+                1 if u["disabled"] else 0, u["created_at"], u["last_login_at"] or "",
+                1 if u["totp_enabled"] else 0, quota["quota_used"], quota["quota_limit"],
+            ])
+        return _csv_response(
+            ["id", "username", "email", "role", "plan", "plan_started_at", "plan_expires_at",
+             "disabled", "created_at", "last_login_at", "totp_enabled", "quota_used", "quota_limit"],
+            rows, "chashm-users.csv",
+        )
+
+    @app.get("/api/admin/export/payments.csv")
+    def admin_export_payments_csv():
+        conn = db()
+        auth(admin=True)
+        rows = []
+        for p in conn.execute(
+            "SELECT p.*, u.username, u.email FROM payments p JOIN users u ON u.id = p.user_id ORDER BY p.id ASC"
+        ).fetchall():
+            rows.append([
+                p["id"], p["user_id"], p["username"], p["email"] or "", p["plan_id"],
+                p["amount"], p["currency"], p["ref_code"], p["status"], p["transfer_date"] or "",
+                p["tracking_code"] or "", p["created_at"], p["updated_at"], p["reviewed_at"] or "",
+            ])
+        return _csv_response(
+            ["id", "user_id", "username", "email", "plan_id", "amount", "currency", "ref_code",
+             "status", "transfer_date", "tracking_code", "created_at", "updated_at", "reviewed_at"],
+            rows, "chashm-payments.csv",
+        )
+
     def admin_settings_payload(conn: sqlite3.Connection) -> dict[str, Any]:
         settings = core.get_settings(conn, include_secret=False)
         env_key = bool(os.environ.get("CHASHM_UPSTREAM_API_KEY"))
@@ -1257,10 +1561,11 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         db_key = bool(key_row and key_row["value"])
         settings["upstream_api_key_set"] = env_key or db_key
         settings["upstream_api_key_source"] = "env" if env_key else ("db" if db_key else "none")
-        env_model = os.environ.get("CHASHM_UPSTREAM_MODEL")
         settings["upstream_env_overrides"] = {
             "base_url": bool(os.environ.get("CHASHM_UPSTREAM_BASE_URL")),
-            "model": bool(env_model),
+            "model": bool(os.environ.get("CHASHM_UPSTREAM_MODEL")),
+            "model_free": bool(os.environ.get("CHASHM_UPSTREAM_MODEL_FREE")),
+            "model_plus": bool(os.environ.get("CHASHM_UPSTREAM_MODEL_PLUS")),
             "model_pro": bool(os.environ.get("CHASHM_UPSTREAM_MODEL_PRO")),
         }
         return settings
@@ -1309,7 +1614,28 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         text_field("support_contact", 160)
         text_field("site_name", 80)
         text_field("upstream_model", 120)
+        text_field("upstream_model_free", 120)
+        text_field("upstream_model_plus", 120)
         text_field("upstream_model_pro", 120)
+
+        def int_field(key: str, low: int, high: int) -> None:
+            if key not in data:
+                return
+            value = data.get(key)
+            if isinstance(value, bool) or value is None or value == "":
+                fail(400, "setting_invalid", f"{key} must be an integer between {low} and {high}.")
+            try:
+                number = int(str(value).strip())
+            except Exception:
+                fail(400, "setting_invalid", f"{key} must be an integer between {low} and {high}.")
+            if number < low or number > high:
+                fail(400, "setting_invalid", f"{key} must be between {low} and {high}.")
+            updates[key] = str(number)
+
+        for key in ("max_tokens_free", "max_tokens_plus", "max_tokens_pro"):
+            int_field(key, 64, 8192)
+        for key in ("history_free", "history_plus", "history_pro"):
+            int_field(key, 2, 64)
         if "upstream_base_url" in data:
             base = data.get("upstream_base_url")
             if not isinstance(base, str):

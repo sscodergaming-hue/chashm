@@ -1016,6 +1016,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Your search quota is finished. Upgrade your plan in the Chashm panel: {url}",
         "err_service_unreachable": "Could not reach the Chashm server: {err}",
         "err_invalid_credentials": "Wrong username/email or password.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Too many attempts. Please try again later.",
         "err_login_failed": "Sign-in failed: {err}",
         "upgrade_hint": "Manage your subscription and payments in the web panel: {url}",
@@ -1044,6 +1045,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "سهمیهٔ جست‌وجوی شما تمام شده است. طرح خود را در پنل چشم ارتقا دهید: {url}",
         "err_service_unreachable": "اتصال به سرور چشم برقرار نشد: {err}",
         "err_invalid_credentials": "نام کاربری/ایمیل یا گذرواژه نادرست است.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "تلاش‌های بیش از حد. لطفاً بعداً دوباره امتحان کنید.",
         "err_login_failed": "ورود ناموفق بود: {err}",
         "upgrade_hint": "اشتراک و پرداخت‌ها را در پنل وب مدیریت کنید: {url}",
@@ -1072,6 +1074,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "انتهت حصة البحث لديك. قم بترقية خطتك في لوحة «چشم»: {url}",
         "err_service_unreachable": "تعذّر الوصول إلى خادم «چشم»: {err}",
         "err_invalid_credentials": "اسم المستخدم/البريد أو كلمة المرور غير صحيحة.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "محاولات كثيرة جداً. حاول مرة أخرى لاحقاً.",
         "err_login_failed": "فشل تسجيل الدخول: {err}",
         "upgrade_hint": "أدر اشتراكك ومدفوعاتك من لوحة الويب: {url}",
@@ -1100,6 +1103,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Arama kotanız doldu. Planınızı Chashm panelinden yükseltin: {url}",
         "err_service_unreachable": "Chashm sunucusuna ulaşılamadı: {err}",
         "err_invalid_credentials": "Kullanıcı adı/e-posta veya parola yanlış.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Çok fazla deneme. Lütfen daha sonra tekrar deneyin.",
         "err_login_failed": "Giriş başarısız: {err}",
         "upgrade_hint": "Aboneliğinizi ve ödemelerinizi web panelinden yönetin: {url}",
@@ -1128,6 +1132,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Лимит поисков исчерпан. Повысьте тариф в панели Chashm: {url}",
         "err_service_unreachable": "Не удалось связаться с сервером Chashm: {err}",
         "err_invalid_credentials": "Неверное имя пользователя/почта или пароль.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Слишком много попыток. Повторите позже.",
         "err_login_failed": "Ошибка входа: {err}",
         "upgrade_hint": "Управляйте подпиской и платежами в веб-панели: {url}",
@@ -1156,6 +1161,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "搜索额度已用完。请在 Chashm 面板升级套餐：{url}",
         "err_service_unreachable": "无法连接 Chashm 服务器：{err}",
         "err_invalid_credentials": "用户名/邮箱或密码错误。",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "尝试次数过多。请稍后再试。",
         "err_login_failed": "登录失败：{err}",
         "upgrade_hint": "在网页面板管理订阅和付款：{url}",
@@ -1184,6 +1190,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "検索上限に達しました。Chashm パネルでプランをアップグレードしてください：{url}",
         "err_service_unreachable": "Chashm サーバーに接続できませんでした：{err}",
         "err_invalid_credentials": "ユーザー名／メールまたはパスワードが正しくありません。",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "試行回数が多すぎます。しばらくしてから再度お試しください。",
         "err_login_failed": "ログインに失敗しました：{err}",
         "upgrade_hint": "サブスクリプションと支払いはウェブパネルで管理できます：{url}",
@@ -1212,6 +1219,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "검색 할당량을 모두 사용했습니다. Chashm 패널에서 요금제를 업그레이드하세요: {url}",
         "err_service_unreachable": "Chashm 서버에 연결할 수 없습니다: {err}",
         "err_invalid_credentials": "사용자 이름/이메일 또는 비밀번호가 올바르지 않습니다.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
         "err_login_failed": "로그인 실패: {err}",
         "upgrade_hint": "웹 패널에서 구독과 결제를 관리하세요: {url}",
@@ -1240,6 +1248,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Se agotó tu cuota de búsquedas. Mejora tu plan en el panel de Chashm: {url}",
         "err_service_unreachable": "No se pudo conectar con el servidor Chashm: {err}",
         "err_invalid_credentials": "Usuario/correo o contraseña incorrectos.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Demasiados intentos. Inténtalo de nuevo más tarde.",
         "err_login_failed": "Error al iniciar sesión: {err}",
         "upgrade_hint": "Gestiona tu suscripción y pagos en el panel web: {url}",
@@ -1268,6 +1277,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Votre quota de recherches est épuisé. Passez à un forfait supérieur dans le panneau Chashm : {url}",
         "err_service_unreachable": "Impossible de joindre le serveur Chashm : {err}",
         "err_invalid_credentials": "Nom d'utilisateur/e-mail ou mot de passe incorrect.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Trop de tentatives. Réessayez plus tard.",
         "err_login_failed": "Échec de la connexion : {err}",
         "upgrade_hint": "Gérez votre abonnement et vos paiements dans le panneau web : {url}",
@@ -1296,6 +1306,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Dein Suchkontingent ist aufgebraucht. Plane dein Abo im Chashm-Panel hoch: {url}",
         "err_service_unreachable": "Chashm-Server nicht erreichbar: {err}",
         "err_invalid_credentials": "Benutzername/E-Mail oder Passwort ist falsch.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Zu viele Versuche. Bitte versuche es später erneut.",
         "err_login_failed": "Anmeldung fehlgeschlagen: {err}",
         "upgrade_hint": "Verwalte Abo und Zahlungen im Webpanel: {url}",
@@ -1324,6 +1335,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Quota di ricerche esaurita. Passa a un piano superiore nel pannello Chashm: {url}",
         "err_service_unreachable": "Impossibile raggiungere il server Chashm: {err}",
         "err_invalid_credentials": "Nome utente/email o password errati.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Troppi tentativi. Riprova più tardi.",
         "err_login_failed": "Accesso non riuscito: {err}",
         "upgrade_hint": "Gestisci abbonamento e pagamenti nel pannello web: {url}",
@@ -1352,6 +1364,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "A sua quota de pesquisas terminou. Faça upgrade do plano no painel Chashm: {url}",
         "err_service_unreachable": "Não foi possível contactar o servidor Chashm: {err}",
         "err_invalid_credentials": "Utilizador/e-mail ou palavra-passe incorretos.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Demasiadas tentativas. Tente novamente mais tarde.",
         "err_login_failed": "Falha ao iniciar sessão: {err}",
         "upgrade_hint": "Gerir a subscrição e os pagamentos no painel web: {url}",
@@ -1380,6 +1393,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "आपकी खोज कोटा समाप्त हो गई है। Chashm पैनल में अपना प्लान अपग्रेड करें: {url}",
         "err_service_unreachable": "Chashm सर्वर से संपर्क नहीं हो सका: {err}",
         "err_invalid_credentials": "उपयोगकर्ता नाम/ईमेल या पासवर्ड गलत है।",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।",
         "err_login_failed": "साइन इन विफल: {err}",
         "upgrade_hint": "वेब पैनल में अपनी सदस्यता और भुगतान प्रबंधित करें: {url}",
@@ -1408,6 +1422,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Kuota pencarian Anda habis. Tingkatkan paket Anda di panel Chashm: {url}",
         "err_service_unreachable": "Tidak dapat menghubungi server Chashm: {err}",
         "err_invalid_credentials": "Nama pengguna/email atau kata sandi salah.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Terlalu banyak percobaan. Coba lagi nanti.",
         "err_login_failed": "Gagal masuk: {err}",
         "upgrade_hint": "Kelola langganan dan pembayaran Anda di panel web: {url}",
@@ -1436,6 +1451,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Je zoekquotum is op. Upgrade je abonnement in het Chashm-paneel: {url}",
         "err_service_unreachable": "Kan de Chashm-server niet bereiken: {err}",
         "err_invalid_credentials": "Gebruikersnaam/e-mail of wachtwoord is onjuist.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Te veel pogingen. Probeer het later opnieuw.",
         "err_login_failed": "Inloggen mislukt: {err}",
         "upgrade_hint": "Beheer je abonnement en betalingen in het webpaneel: {url}",
@@ -1464,6 +1480,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "Ліміт пошуків вичерпано. Підвищте тариф у панелі Chashm: {url}",
         "err_service_unreachable": "Не вдалося зв'язатися із сервером Chashm: {err}",
         "err_invalid_credentials": "Неправильне ім'я користувача/пошта або пароль.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "Забагато спроб. Повторіть пізніше.",
         "err_login_failed": "Помилка входу: {err}",
         "upgrade_hint": "Керуйте підпискою та платежами у веб-панелі: {url}",
@@ -1492,6 +1509,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "מכסת החיפושים שלך נגמרה. שדרגו את המסלול בפאנל Chashm: {url}",
         "err_service_unreachable": "לא ניתן להגיע לשרת Chashm: {err}",
         "err_invalid_credentials": "שם המשתמש/דוא״ל או הסיסמה שגויים.",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "יותר מדי ניסיונות. נסו שוב מאוחר יותר.",
         "err_login_failed": "ההתחברות נכשלה: {err}",
         "upgrade_hint": "נהלו את המנוי והתשלומים בפאנל האינטרנטי: {url}",
@@ -1520,6 +1538,7 @@ _ACCOUNT_KEYS = {
         "err_quota_exceeded": "آپ کی تلاش کا کوٹہ ختم ہو گیا ہے۔ چشم پینل میں اپنا پلان اپ گریڈ کریں: {url}",
         "err_service_unreachable": "چشم سرور سے رابطہ نہیں ہو سکا: {err}",
         "err_invalid_credentials": "صارف نام/ای میل یا پاس ورڈ غلط ہے۔",
+        "err_totp_required": "Two-factor code required. Sign in from the web panel or enter the code in the web app.",
         "err_too_many_attempts": "بہت زیادہ کوششیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
         "err_login_failed": "سائن اِن ناکام: {err}",
         "upgrade_hint": "ویب پینل میں اپنی سبسکرپشن اور ادائیگیاں منظم کریں: {url}",
@@ -1772,20 +1791,25 @@ def _api_json(base: str, method: str, path: str, token: str = "", payload=None, 
         conn.close()
 
 
-def service_login(server_url: str, identifier: str, password: str, remember: bool = True) -> dict:
+def service_login(server_url: str, identifier: str, password: str, remember: bool = True, totp: str = "") -> dict:
     base = str(server_url or "").strip().rstrip("/")
     if not valid_base_url(base):
         raise RuntimeError(t("status_server_invalid"))
+    payload = {"identifier": identifier, "password": password, "remember": bool(remember)}
+    if totp:
+        payload["totp"] = str(totp).strip()
     try:
         status, data, raw = _api_json(
             base, "POST", "/api/auth/token",
-            payload={"identifier": identifier, "password": password, "remember": bool(remember)},
+            payload=payload,
         )
     except Exception as exc:
         raise RuntimeError(t("err_service_unreachable", err=exc))
     if status == 200 and isinstance(data.get("token"), str) and data["token"]:
         return data
     code = str(data.get("code") or "")
+    if status == 401 and code in ("totp_required", "totp_invalid"):
+        raise RuntimeError(t("err_totp_required"))
     if status == 401 or code == "invalid_credentials":
         raise RuntimeError(t("err_invalid_credentials"))
     if code == "account_disabled":

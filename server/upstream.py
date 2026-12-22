@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -110,6 +111,30 @@ def sanitize_messages(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+def trim_history(messages: list[dict[str, Any]], max_messages: int | None) -> list[dict[str, Any]]:
+    """Keep the system prompt and only the most recent turns for low token usage.
+
+    ``max_messages`` counts non-system messages. The trimmed conversation always
+    starts with a user message so every OpenAI-compatible upstream accepts it.
+    """
+    if not isinstance(max_messages, int) or max_messages <= 0 or len(messages) <= max_messages:
+        return list(messages)
+    system: list[dict[str, Any]] = []
+    rest = list(messages)
+    if rest and rest[0].get("role") == "system":
+        system = [rest[0]]
+        rest = rest[1:]
+    if len(rest) > max_messages:
+        rest = rest[-max_messages:]
+    while rest and rest[0].get("role") != "user":
+        rest = rest[1:]
+    if not rest:
+        users = [m for m in messages if m.get("role") == "user"]
+        if users:
+            rest = [users[-1]]
+    return system + rest
+
+
 def valid_upstream_url(base: str) -> bool:
     try:
         parsed = urlparse(base)
@@ -119,11 +144,15 @@ def valid_upstream_url(base: str) -> bool:
 
 
 def open_upstream(
-    cfg: dict[str, str], messages: list[dict[str, Any]], stream: bool = True
+    cfg: dict[str, str],
+    messages: list[dict[str, Any]],
+    stream: bool = True,
+    max_tokens: int | None = None,
 ) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
     """Open a chat-completions request and return ``(connection, response)``.
 
-    The caller is responsible for closing the connection.
+    The caller is responsible for closing the connection. When ``max_tokens`` is
+    provided it is sent so per-plan output limits are enforced upstream.
     """
     base = (cfg.get("base_url") or "").strip().rstrip("/")
     if not valid_upstream_url(base):
@@ -132,12 +161,14 @@ def open_upstream(
     cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
     conn = cls(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), timeout=240)
     target = parsed.path + (("?" + parsed.query) if parsed.query else "")
-    payload = {"model": cfg.get("model") or "", "messages": messages, "stream": bool(stream)}
+    payload: dict[str, Any] = {"model": cfg.get("model") or "", "messages": messages, "stream": bool(stream)}
+    if max_tokens is not None and int(max_tokens) > 0:
+        payload["max_tokens"] = int(max_tokens)
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream" if stream else "application/json",
         "Authorization": "Bearer " + (cfg.get("api_key") or ""),
-        "User-Agent": "Chashm-Server/2.0",
+        "User-Agent": "Chashm-Server/2.1",
     }
     try:
         conn.request("POST", target, body=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers)
@@ -149,6 +180,101 @@ def open_upstream(
             pass
         raise
     return conn, resp
+
+
+def _json_request(
+    base: str,
+    method: str,
+    path: str,
+    api_key: str,
+    payload: dict[str, Any] | None = None,
+    timeout: float = 25,
+) -> tuple[int, str]:
+    """Small JSON request helper used by admin diagnostics (no streaming)."""
+    base = (base or "").strip().rstrip("/")
+    if not valid_upstream_url(base):
+        raise RuntimeError("invalid_upstream_url")
+    parsed = urlparse(base + path)
+    cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+    conn = cls(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), timeout=timeout)
+    target = parsed.path + (("?" + parsed.query) if parsed.query else "")
+    headers = {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + (api_key or ""),
+        "User-Agent": "Chashm-Server/2.1",
+    }
+    body = None
+    if payload is not None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    try:
+        conn.request(method, target, body=body, headers=headers)
+        resp = conn.getresponse()
+        raw = resp.read().decode("utf-8", "replace")
+        return resp.status, raw
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def list_upstream_models(cfg: dict[str, Any], timeout: float = 25) -> list[str]:
+    """Fetch available model ids from an OpenAI-compatible ``GET /models``."""
+    status, raw = _json_request(
+        cfg.get("base_url") or "", "GET", "/models", cfg.get("api_key") or "", timeout=timeout
+    )
+    if status < 200 or status >= 300:
+        raise RuntimeError(f"upstream HTTP {status}: {error_detail(raw)}")
+    try:
+        parsed = json.loads(raw)
+    except Exception:
+        raise RuntimeError("upstream returned invalid JSON")
+    items = parsed.get("data") if isinstance(parsed, dict) else parsed
+    if not isinstance(items, list):
+        raise RuntimeError("upstream returned an unexpected model list")
+    models: list[str] = []
+    for item in items:
+        model_id = item.get("id") if isinstance(item, dict) else (item if isinstance(item, str) else None)
+        if isinstance(model_id, str) and model_id.strip() and model_id.strip() not in models:
+            models.append(model_id.strip())
+    return models[:500]
+
+
+def probe_upstream(cfg: dict[str, Any], timeout: float = 30) -> dict[str, Any]:
+    """Send a one-token test request and report whether the upstream accepts it."""
+    started = time.monotonic()
+    payload = {
+        "model": cfg.get("model") or "",
+        "messages": [{"role": "user", "content": "ping"}],
+        "stream": False,
+        "max_tokens": 1,
+    }
+    try:
+        status, raw = _json_request(
+            cfg.get("base_url") or "", "POST", "/chat/completions", cfg.get("api_key") or "",
+            payload=payload, timeout=timeout,
+        )
+    except Exception as exc:
+        return {
+            "ok": False, "status": 0, "model": payload["model"],
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "error": str(exc)[:300],
+        }
+    latency = int((time.monotonic() - started) * 1000)
+    if 200 <= status < 300:
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            parsed = None
+        if isinstance(parsed, dict) and parsed.get("error"):
+            return {"ok": False, "status": status, "model": payload["model"],
+                    "latency_ms": latency, "error": error_detail(raw)}
+        return {"ok": True, "status": status, "model": payload["model"], "latency_ms": latency}
+    return {
+        "ok": False, "status": status, "model": payload["model"], "latency_ms": latency,
+        "error": error_detail(raw),
+    }
 
 
 def error_detail(raw: str) -> str:

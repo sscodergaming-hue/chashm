@@ -480,6 +480,7 @@
           <div class="kv-row"><span class="k">${esc(t("sec.role"))}</span><span class="v">${esc(u.role === "admin" ? t("sec.roleAdmin") : t("sec.roleUser"))}</span></div>
           <div class="kv-row"><span class="k">${esc(t("admin.th.quota"))}</span><span class="v">${esc(formatNumber(q.quota_used))} / ${esc(formatNumber(q.quota_limit))}</span></div>
           <div class="kv-row"><span class="k">${esc(t("admin.th.expires"))}</span><span class="v">${esc(u.plan_expires_at ? fmtDateTime(u.plan_expires_at) : "—")}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("sec.2fa"))}</span><span class="v">${u.totp_enabled ? '<span class="badge badge-ok">'+esc(t("sec.2faStatusOn"))+'</span>' : '<span class="badge">'+esc(t("sec.2faStatusOff"))+'</span>'}</span></div>
           <div class="kv-row"><span class="k">${esc(t("sec.joined"))}</span><span class="v">${esc(fmtDateTime(u.created_at))}</span></div>
         </div>
         <form id="userEditForm" class="stack" novalidate>
@@ -506,9 +507,36 @@
         const cancel = document.createElement("button");
         cancel.type = "button"; cancel.className = "btn btn-ghost"; cancel.textContent = t("common.cancel");
         cancel.addEventListener("click", () => closeModal(m.backdrop));
+        const resetPw = document.createElement("button");
+        resetPw.type = "button"; resetPw.className = "btn btn-danger btn-sm"; resetPw.innerHTML = icon("key") + "<span>" + esc(t("admin.resetPassword")) + "</span>";
         const save = document.createElement("button");
         save.type = "button"; save.className = "btn btn-primary"; save.innerHTML = icon("save") + "<span>" + esc(t("admin.saveUser")) + "</span>";
-        footer.append(cancel, save);
+        footer.append(resetPw, cancel, save);
+        resetPw.addEventListener("click", async () => {
+          const ok = await confirmDialog({ title: t("admin.resetPassword"), body: t("admin.resetPasswordConfirm"), confirmText: t("admin.resetPassword"), danger: true });
+          if (!ok) return;
+          resetPw.disabled = true;
+          const orig = resetPw.innerHTML;
+          resetPw.innerHTML = `<span class="spinner"></span>`;
+          try {
+            const res = await api("/api/admin/users/" + uid + "/reset-password", { method: "POST", body: {}, redirectOn401: false });
+            const temp = res.temporaryPassword || "";
+            const msg = temp
+              ? `<div class="stack"><div>${esc(t("admin.resetPasswordDone"))}</div><div class="field"><label>${esc(t("admin.tempPassword"))}</label><div class="row" style="gap:.5rem"><input class="input ltr" id="tmpPwOut" readonly value="${esc(temp)}"><button type="button" class="btn btn-sm" id="copyTmpPw">${icon("copy")}<span>${esc(t("admin.copyTempPassword"))}</span></button></div></div></div>`
+              : `<div>${esc(t("admin.resetPasswordDone"))}</div>`;
+            openModal({ title: t("admin.resetPassword"), html: msg, onMount: ({ root }) => {
+              const btn = root.querySelector("#copyTmpPw");
+              if (btn) btn.addEventListener("click", () => C.copyText(temp, t("common.copied")));
+            }});
+            toast(t("admin.resetPasswordDone"), "ok");
+            if (admin.auditLoaded) loadAudit();
+          } catch (err) {
+            showErr(errText(err));
+          } finally {
+            resetPw.disabled = false;
+            resetPw.innerHTML = orig;
+          }
+        });
         const errBox = m.body.querySelector("#userEditError");
         function showErr(msg) { errBox.textContent = msg; errBox.hidden = false; }
         save.addEventListener("click", async () => {
@@ -695,7 +723,15 @@
     set("setSiteName", s.site_name || "");
     set("setUpstreamBase", s.upstream_base_url || "");
     set("setUpstreamModel", s.upstream_model || "");
+    set("setUpstreamModelFree", s.upstream_model_free || "");
+    set("setUpstreamModelPlus", s.upstream_model_plus || "");
     set("setUpstreamModelPro", s.upstream_model_pro || "");
+    set("setMaxTokensFree", s.max_tokens_free || "400");
+    set("setMaxTokensPlus", s.max_tokens_plus || "800");
+    set("setMaxTokensPro", s.max_tokens_pro || "1600");
+    set("setHistoryFree", s.history_free || "6");
+    set("setHistoryPlus", s.history_plus || "12");
+    set("setHistoryPro", s.history_pro || "24");
     const keyEl = document.getElementById("setUpstreamKey");
     if (keyEl) keyEl.value = "";
     const clearEl = document.getElementById("clearUpstreamKey");
@@ -707,14 +743,16 @@
     const s = admin.settings;
     if (!s) return;
     const env = s.upstream_env_overrides || {};
-    const setHint = (id, overridden) => {
+    const setHint = (id, overridden, msgKey) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.textContent = overridden ? t("admin.envOverride") : "";
+      el.textContent = overridden ? t(msgKey || "admin.envOverride") : "";
       el.hidden = !overridden;
     };
     setHint("upstreamBaseHint", !!env.base_url);
     setHint("upstreamModelHint", !!env.model);
+    setHint("upstreamModelFreeHint", !!env.model_free, "admin.env.model_free");
+    setHint("upstreamModelPlusHint", !!env.model_plus, "admin.env.model_plus");
     setHint("upstreamModelProHint", !!env.model_pro);
 
     const keyEl = document.getElementById("setUpstreamKey");
@@ -789,7 +827,15 @@
       const body = {
         upstream_base_url: document.getElementById("setUpstreamBase").value.trim(),
         upstream_model: document.getElementById("setUpstreamModel").value.trim(),
+        upstream_model_free: document.getElementById("setUpstreamModelFree").value.trim(),
+        upstream_model_plus: document.getElementById("setUpstreamModelPlus").value.trim(),
         upstream_model_pro: document.getElementById("setUpstreamModelPro").value.trim(),
+        max_tokens_free: document.getElementById("setMaxTokensFree").value.trim(),
+        max_tokens_plus: document.getElementById("setMaxTokensPlus").value.trim(),
+        max_tokens_pro: document.getElementById("setMaxTokensPro").value.trim(),
+        history_free: document.getElementById("setHistoryFree").value.trim(),
+        history_plus: document.getElementById("setHistoryPlus").value.trim(),
+        history_pro: document.getElementById("setHistoryPro").value.trim(),
       };
       const newKey = (keyInput.value || "").trim();
       if (newKey) body.upstream_api_key = newKey;
@@ -808,6 +854,59 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = orig;
+      }
+    });
+
+    const fetchBtn = document.getElementById("upstreamFetchModels");
+    if (fetchBtn) fetchBtn.addEventListener("click", async () => {
+      showFormError("upstreamSettingsError", "");
+      const result = document.getElementById("upstreamTestResult");
+      if (result) { result.hidden = true; result.textContent = ""; }
+      const orig = fetchBtn.innerHTML;
+      fetchBtn.disabled = true;
+      fetchBtn.innerHTML = `<span class="spinner"></span><span>${esc(t("common.loading"))}</span>`;
+      try {
+        const res = await api("/api/admin/upstream/models", { redirectOn401: false });
+        const list = document.getElementById("upstreamModelList");
+        const models = Array.isArray(res.models) ? res.models : [];
+        if (list) list.innerHTML = models.map((m) => `<option value="${esc(m)}"></option>`).join("");
+        toast(models.length ? t("admin.modelsFetched", { n: models.length }) : t("admin.modelsEmpty"), models.length ? "ok" : "warn");
+      } catch (err) {
+        showFormError("upstreamSettingsError", errText(err));
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtn.innerHTML = orig;
+      }
+    });
+
+    const testBtn = document.getElementById("upstreamTest");
+    if (testBtn) testBtn.addEventListener("click", async () => {
+      showFormError("upstreamSettingsError", "");
+      const result = document.getElementById("upstreamTestResult");
+      const orig = testBtn.innerHTML;
+      testBtn.disabled = true;
+      testBtn.innerHTML = `<span class="spinner"></span><span>${esc(t("common.loading"))}</span>`;
+      try {
+        const body = {
+          base_url: document.getElementById("setUpstreamBase").value.trim(),
+          model: document.getElementById("setUpstreamModelFree").value.trim() || document.getElementById("setUpstreamModel").value.trim(),
+          model_free: document.getElementById("setUpstreamModelFree").value.trim(),
+          model_plus: document.getElementById("setUpstreamModelPlus").value.trim(),
+          model_pro: document.getElementById("setUpstreamModelPro").value.trim(),
+        };
+        const key = (document.getElementById("setUpstreamKey").value || "").trim();
+        if (key) body.api_key = key;
+        const res = await api("/api/admin/upstream/test", { method: "POST", body, redirectOn401: false });
+        if (result) {
+          result.hidden = false;
+          result.className = "alert " + (res.ok ? "alert-ok" : "alert-danger") + " small";
+          result.textContent = res.ok ? t("admin.testOk", { ms: res.latency_ms || 0 }) : (t("admin.testFail") + " " + (res.error || ""));
+        }
+      } catch (err) {
+        if (result) { result.hidden = false; result.className = "alert alert-danger small"; result.textContent = errText(err); }
+      } finally {
+        testBtn.disabled = false;
+        testBtn.innerHTML = orig;
       }
     });
   }

@@ -1,0 +1,23 @@
+-- >>> lens-eye:begin
+-- چشم (Chashm): borderless fullscreen selection overlay.
+-- The title is matched exactly so the floating settings dialog stays small.
+o.window({ class = "^lens-eye$", title = "^چشم$" }, {
+  float = true,
+  fullscreen = true,
+  decorate = false,
+  no_anim = true,
+  no_blur = true,
+  no_shadow = true,
+  border_size = 0,
+})
+
+-- Chashm Settings dialog: small frameless floating card.
+o.window({ class = "^lens-eye$", title = "^Chashm Settings$" }, {
+  float = true,
+  decorate = false,
+  no_anim = true,
+  no_blur = true,
+  no_shadow = true,
+  border_size = 0,
+})
+-- <<< lens-eye:end

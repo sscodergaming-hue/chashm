@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# چشم (Chashm) — Google-Lens-style screen overlay launcher.
+# Press the shortcut again to close the overlay. `--settings` opens only settings.
+set -euo pipefail
+
+APP_DIR="$HOME/.local/share/lens-eye"
+OVERLAY="$APP_DIR/overlay.py"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+PID_FILE="$RUNTIME_DIR/lens-eye-overlay.pid"
+LOG="$RUNTIME_DIR/lens-eye.log"
+
+# Only true if $1 is alive AND its command line is `python3 <overlay.py>` without --settings.
+is_overlay_pid() {
+  local pid="$1" args=()
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  mapfile -d '' -t args < "/proc/$pid/cmdline" 2>/dev/null || return 1
+  [[ "${args[0]:-}" == *python3* && "${args[1]:-}" == "$OVERLAY" ]] || return 1
+  local arg
+  for arg in "${args[@]:2}"; do
+    [[ "$arg" == "--settings" ]] && return 1
+  done
+  return 0
+}
+
+# Scan /proc instead of trusting a regex over `pgrep -f`, so shells mentioning
+# the overlay path can never be mistaken for a running overlay.
+find_overlay_pid() {
+  local p pid
+  for p in /proc/[0-9]*; do
+    pid="${p##*/}"
+    if is_overlay_pid "$pid"; then
+      printf '%s' "$pid"
+      return 0
+    fi
+  done
+  return 1
+}
+
+running_pid() {
+  local pid=""
+  if [[ -r "$PID_FILE" ]]; then
+    pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -cd '0-9' || true)"
+  fi
+  if [[ -n "$pid" ]] && is_overlay_pid "$pid"; then
+    printf '%s' "$pid"
+    return 0
+  fi
+  rm -f "$PID_FILE" 2>/dev/null || true
+  pid="$(find_overlay_pid || true)"
+  if [[ -n "$pid" ]]; then
+    printf '%s' "$pid"
+    return 0
+  fi
+  return 1
+}
+
+# Settings-only launches are independent: never toggle-close an open overlay.
+settings_only=0
+for arg in "$@"; do
+  [[ "$arg" == "--settings" ]] && settings_only=1
+done
+
+# Toggle: if the overlay is already open, close it.
+if [[ "$settings_only" -eq 0 ]] && pid="$(running_pid)"; then
+  kill -TERM "$pid" 2>/dev/null || true
+  for _ in $(seq 1 12); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.05
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL "$pid" 2>/dev/null || true
+  fi
+  rm -f "$PID_FILE" 2>/dev/null || true
+  exit 0
+fi
+
+if [[ ! -f "$OVERLAY" ]]; then
+  printf 'lens-eye: %s not found. Run install.sh first.\n' "$OVERLAY" >&2
+  exit 1
+fi
+
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+nohup setsid python3 "$OVERLAY" "$@" >>"$LOG" 2>&1 &

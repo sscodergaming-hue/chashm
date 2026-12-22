@@ -1,0 +1,7 @@
+{
+  "baseUrl": "https://api.gapgpt.ir/v1",
+  "apiKey": "sk-your-api-key-here",
+  "model": "gpt-4o-mini",
+  "uiLang": "fa",
+  "answerLang": "auto"
+}

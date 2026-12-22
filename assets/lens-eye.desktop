@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Chashm (AI Lens)
+Name[en]=Chashm (AI Lens)
+Name[fa]=چشم (لنز هوشمند)
+Comment=Local AI lens — show an image, ask anything
+Comment[fa]=لنز هوشمند محلی — تصویر یا ناحیه‌ای از صفحه را نشان بده و بپرس
+Exec=lens-eye
+Icon=lens-eye
+Terminal=false
+Categories=Utility;
+StartupWMClass=lens-eye
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Settings
+Name[en]=Chashm Settings
+Name[fa]=تنظیمات چشم
+Exec=lens-eye --settings

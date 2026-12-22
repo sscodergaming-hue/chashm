@@ -27,9 +27,14 @@ public class OverlayCaptureService extends Service {
         tv.setText("◉");
         tv.setTextSize(22);
         tv.setTextColor(0xFF2DE38A);
-        tv.setBackgroundColor(0xCC08121C);
-        tv.setPadding(28, 18, 28, 18);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xE6101A16);
+        bg.setCornerRadius(40f);
+        bg.setStroke(2, 0x552DE38A);
+        tv.setBackground(bg);
+        tv.setPadding(34, 20, 34, 20);
         tv.setClickable(true);
+        tv.setElevation(8f);
         bubble = tv;
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
@@ -45,14 +50,18 @@ public class OverlayCaptureService extends Service {
         tv.setOnClickListener(v -> {
             ScreenCaptureAccessibilityService svc = ScreenCaptureAccessibilityService.instance;
             if (svc == null) {
-                Toast.makeText(this, "Accessibility را برای چشم فعال کنید", Toast.LENGTH_LONG).show();
-                Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
+                Toast.makeText(this, "سرویس دسترس‌پذیری چشم را فعال کنید (Accessibility)", Toast.LENGTH_LONG).show();
+                try {
+                    Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
                 return;
             }
-            // small delay so button press UI settles
-            tv.postDelayed(svc::captureOnce, 350);
+            // small delay so the overlay button doesn't appear in the screenshot
+            tv.postDelayed(() -> {
+                try { svc.captureOnce(); } catch (Exception e) { Toast.makeText(this, "خطا در ثبت اسکرین‌شات", Toast.LENGTH_SHORT).show(); }
+            }, 350);
         });
 
         tv.setOnTouchListener(new View.OnTouchListener() {

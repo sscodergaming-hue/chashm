@@ -1550,8 +1550,12 @@
     bindLens();
     renderQuotaWidgets();
     try {
-      const pending = localStorage.getItem('chashm_pending_capture');
-      if (pending) { localStorage.removeItem('chashm_pending_capture'); addLensDataUrl(pending, 'capture.png'); }
+      const pending = localStorage.getItem('chashm_pending_capture') || window.__chashmPendingCapture;
+      if (pending) {
+        try { localStorage.removeItem('chashm_pending_capture'); } catch(e) {}
+        window.__chashmPendingCapture = null;
+        addLensDataUrl(pending, 'capture.png');
+      }
     } catch(e) {}
 
     let me;

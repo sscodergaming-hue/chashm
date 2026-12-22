@@ -71,12 +71,6 @@ public class MainActivity extends Activity {
         handleCaptureIntent(intent);
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        maybeStartOverlay();
-    }
-
     private void maybeStartOverlay() {
         try {
             if (Settings.canDrawOverlays(this)) {
@@ -109,20 +103,77 @@ public class MainActivity extends Activity {
     }
 
     private void handleCaptureIntent(Intent intent) {
-        if (intent == null) return;
+        if (intent == null || webView == null) return;
         String path = intent.getStringExtra("captured_image_path");
         if (path == null || path.isEmpty()) return;
         intent.removeExtra("captured_image_path");
         try {
             File f = new File(path);
-            FileInputStream fis = new FileInputStream(f);
-            byte[] bytes = new byte[(int) f.length()];
-            int read = fis.read(bytes);
-            fis.close();
-            String b64 = Base64.encodeToString(bytes, 0, read, Base64.NO_WRAP);
-            String js = "(function(){window.__chashmPendingCapture='data:image/png;base64," + b64 + "'; if(window.chashmHandleCapture) window.chashmHandleCapture(window.__chashmPendingCapture); else { try{ localStorage.setItem('chashm_pending_capture', window.__chashmPendingCapture);}catch(e){} if(location.pathname!=='/app'){ location.href='/app#lens'; } } })();";
-            if (webView != null) webView.evaluateJavascript(js, null);
+            byte[] bytes = readFileBytes(f);
+            try { //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            } catch (Exception ignored) {}
+            if (bytes == null || bytes.length == 0) return;
+            // Re-encode as JPEG to reduce size (screenshots can be huge as PNG).
+            bytes = maybeCompressCapture(bytes);
+            String b64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+            String mime = looksLikeJpeg(bytes) ? "image/jpeg" : "image/png";
+            // Pass as JS argument (no localStorage: big screenshots exceed quota).
+            String js = "(function(data){"
+                    + "window.__chashmPendingCapture=data;"
+                    + "if(window.chashmHandleCapture){window.chashmHandleCapture(data);window.__chashmPendingCapture=null;return;}"
+                    + "try{localStorage.setItem('chashm_pending_capture',data);}catch(e){}"
+                    + "if(location.pathname!=='/app'){location.href='/app#lens';}"
+                    + "})('data:" + mime + ";base64," + b64 + "');";
+            webView.evaluateJavascript(js, null);
         } catch (Exception ignored) {}
+    }
+
+    private static byte[] readFileBytes(File f) {
+        try {
+            FileInputStream fis = new FileInputStream(f);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = fis.read(buf)) >= 0) {
+                if (n > 0) bos.write(buf, 0, n);
+            }
+            fis.close();
+            return bos.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean looksLikeJpeg(byte[] bytes) {
+        return bytes != null && bytes.length > 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8;
+    }
+
+    private static byte[] maybeCompressCapture(byte[] bytes) {
+        try {
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null) return bytes;
+            // Downscale very large captures to keep memory and transfer reasonable.
+            int maxDim = 1600;
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            float scale = Math.min(1f, Math.min((float) maxDim / Math.max(1, w), (float) maxDim / Math.max(1, h)));
+            android.graphics.Bitmap outBmp = bmp;
+            if (scale < 1f) {
+                int nw = Math.max(1, Math.round(w * scale));
+                int nh = Math.max(1, Math.round(h * scale));
+                outBmp = android.graphics.Bitmap.createScaledBitmap(bmp, nw, nh, true);
+                if (outBmp != bmp) bmp.recycle();
+            }
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);
+            outBmp.recycle();
+            byte[] jpg = bos.toByteArray();
+            // If compression somehow made it bigger, fall back to original.
+            return (jpg.length > 0 && jpg.length < bytes.length) ? jpg : bytes;
+        } catch (Throwable t) {
+            return bytes;
+        }
     }
 
     private void configureWebView() {
@@ -416,6 +467,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        maybeStartOverlay();
         if (webView != null) {
             webView.onResume();
         }

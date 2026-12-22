@@ -3449,6 +3449,34 @@ class AccountDialog(QDialog):
         uvl.addLayout(urow)
         self.adminTab.addTab(uw, self._L("کاربران","Users"))
 
+        # plans
+        plw = QWidget(); plv = QVBoxLayout(plw)
+        self.adminPlansTable = QTableWidget(0, 7)
+        self.adminPlansTable.setHorizontalHeaderLabels([self._L("ID","ID"), self._L("نام FA","Name FA"), self._L("نام EN","Name EN"), self._L("قیمت","Price"), self._L("سهمیه","Quota"), self._L("روز","Days"), self._L("فعال","Active")])
+        self.adminPlansTable.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.adminPlansTable.setSelectionBehavior(QTableWidget.SelectRows)
+        self.adminPlansTable.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.adminPlansTable.itemSelectionChanged.connect(self._admin_plan_selected)
+        plv.addWidget(self.adminPlansTable, 1)
+        pf = QFormLayout()
+        self.planId = QLineEdit(); self.planId.setReadOnly(True); pf.addRow("ID", self.planId)
+        self.planNameFa = QLineEdit(); pf.addRow(self._L("نام فارسی","Name FA"), self.planNameFa)
+        self.planNameEn = QLineEdit(); pf.addRow(self._L("نام انگلیسی","Name EN"), self.planNameEn)
+        self.planPrice = QLineEdit(); pf.addRow(self._L("قیمت (تومان)","Price (IRT)"), self.planPrice)
+        self.planQuota = QLineEdit(); pf.addRow(self._L("سهمیه","Quota"), self.planQuota)
+        self.planDays = QLineEdit(); pf.addRow(self._L("مدت (روز)","Duration days"), self.planDays)
+        self.planPeriod = QComboBox(); self.planPeriod.addItems(["week","month"]); pf.addRow(self._L("دوره","Period"), self.planPeriod)
+        self.planActive = QCheckBox(self._L("فعال","Active")); pf.addRow(self.planActive)
+        self.planFeaturesFa = QTextEdit(); self.planFeaturesFa.setMaximumHeight(70); pf.addRow(self._L("ویژگی‌ها FA","Features FA"), self.planFeaturesFa)
+        self.planFeaturesEn = QTextEdit(); self.planFeaturesEn.setMaximumHeight(70); pf.addRow(self._L("ویژگی‌ها EN","Features EN"), self.planFeaturesEn)
+        plv.addLayout(pf)
+        prow = QHBoxLayout()
+        rpl = QPushButton(self._L("بازخوانی پلن‌ها","Refresh plans")); rpl.clicked.connect(self.load_admin_plans)
+        spl = QPushButton(self._L("ذخیره پلن","Save plan")); spl.setObjectName("primary"); spl.clicked.connect(self.save_admin_plan)
+        prow.addWidget(rpl); prow.addWidget(spl); prow.addStretch(1)
+        plv.addLayout(prow)
+        self.adminTab.addTab(plw, self._L("پلن‌ها","Plans"))
+
         # settings
         sw = QWidget(); svl = QVBoxLayout(sw)
         form = QFormLayout()
@@ -3461,6 +3489,17 @@ class AccountDialog(QDialog):
         self.setUpstreamBase = QLineEdit(); form.addRow(self._L("آدرس API بالادست","Upstream base URL"), self.setUpstreamBase)
         self.setUpstreamModel = QLineEdit(); form.addRow(self._L("مدل پیش‌فرض","Default model"), self.setUpstreamModel)
         self.setUpstreamKey = QLineEdit(); self.setUpstreamKey.setEchoMode(QLineEdit.Password); form.addRow(self._L("کلید API بالادست","Upstream API key"), self.setUpstreamKey)
+        self.setModelFree = QLineEdit(); form.addRow(self._L("مدل Free","Free model"), self.setModelFree)
+        self.setModelPlus = QLineEdit(); form.addRow(self._L("مدل Plus","Plus model"), self.setModelPlus)
+        self.setModelPro = QLineEdit(); form.addRow(self._L("مدل Pro","Pro model"), self.setModelPro)
+        self.setMaxTokensFree = QLineEdit(); form.addRow(self._L("max tokens Free","max tokens Free"), self.setMaxTokensFree)
+        self.setMaxTokensPlus = QLineEdit(); form.addRow(self._L("max tokens Plus","max tokens Plus"), self.setMaxTokensPlus)
+        self.setMaxTokensPro = QLineEdit(); form.addRow(self._L("max tokens Pro","max tokens Pro"), self.setMaxTokensPro)
+        self.setHistoryFree = QLineEdit(); form.addRow(self._L("history Free","history Free"), self.setHistoryFree)
+        self.setHistoryPlus = QLineEdit(); form.addRow(self._L("history Plus","history Plus"), self.setHistoryPlus)
+        self.setHistoryPro = QLineEdit(); form.addRow(self._L("history Pro","history Pro"), self.setHistoryPro)
+        self.setRegOpen = QCheckBox(self._L("ثبت‌نام باز باشد","Registration open")); form.addRow(self.setRegOpen)
+        self.setMaint = QCheckBox(self._L("حالت نگهداری","Maintenance mode")); form.addRow(self.setMaint)
         svl.addLayout(form)
         srow2 = QHBoxLayout()
         loadS = QPushButton(self._L("بارگذاری تنظیمات","Load settings")); loadS.clicked.connect(self.load_admin_settings)
@@ -3527,6 +3566,7 @@ class AccountDialog(QDialog):
             self.load_admin_overview()
             self.load_admin_payments()
             self.load_admin_users()
+            self.load_admin_plans()
             self.load_admin_settings()
             self.load_admin_audit()
 
@@ -3789,6 +3829,10 @@ class AccountDialog(QDialog):
     def load_admin_settings(self):
         def ok(data):
             s = data.get("settings") or data
+            def b(v, default=False):
+                if isinstance(v, bool): return v
+                if v is None: return default
+                return str(v).strip() not in ("0","false","False","no","")
             self.setSupport.setText(str(s.get("support_contact") or ""))
             self.setCardNumber.setText(str(s.get("card_number") or ""))
             self.setCardHolder.setText(str(s.get("card_holder") or ""))
@@ -3797,6 +3841,17 @@ class AccountDialog(QDialog):
             self.setPayDescEn.setPlainText(str(s.get("payment_note_en") or ""))
             self.setUpstreamBase.setText(str(s.get("upstream_base_url") or ""))
             self.setUpstreamModel.setText(str(s.get("upstream_model") or ""))
+            self.setModelFree.setText(str(s.get("upstream_model_free") or ""))
+            self.setModelPlus.setText(str(s.get("upstream_model_plus") or ""))
+            self.setModelPro.setText(str(s.get("upstream_model_pro") or ""))
+            self.setMaxTokensFree.setText(str(s.get("max_tokens_free") or ""))
+            self.setMaxTokensPlus.setText(str(s.get("max_tokens_plus") or ""))
+            self.setMaxTokensPro.setText(str(s.get("max_tokens_pro") or ""))
+            self.setHistoryFree.setText(str(s.get("history_free") or ""))
+            self.setHistoryPlus.setText(str(s.get("history_plus") or ""))
+            self.setHistoryPro.setText(str(s.get("history_pro") or ""))
+            self.setRegOpen.setChecked(b(s.get("registration_open"), True))
+            self.setMaint.setChecked(b(s.get("maintenance_mode"), False))
             # never prefill secret key
         self._run(lambda: self._api("GET", "/api/admin/settings"), ok, lambda m: None)
 
@@ -3810,6 +3865,17 @@ class AccountDialog(QDialog):
             "payment_note_en": self.setPayDescEn.toPlainText().strip(),
             "upstream_base_url": self.setUpstreamBase.text().strip(),
             "upstream_model": self.setUpstreamModel.text().strip(),
+            "upstream_model_free": self.setModelFree.text().strip(),
+            "upstream_model_plus": self.setModelPlus.text().strip(),
+            "upstream_model_pro": self.setModelPro.text().strip(),
+            "max_tokens_free": self.setMaxTokensFree.text().strip(),
+            "max_tokens_plus": self.setMaxTokensPlus.text().strip(),
+            "max_tokens_pro": self.setMaxTokensPro.text().strip(),
+            "history_free": self.setHistoryFree.text().strip(),
+            "history_plus": self.setHistoryPlus.text().strip(),
+            "history_pro": self.setHistoryPro.text().strip(),
+            "registration_open": bool(self.setRegOpen.isChecked()),
+            "maintenance_mode": bool(self.setMaint.isChecked()),
         }
         key = self.setUpstreamKey.text().strip()
         if key:
@@ -3824,6 +3890,51 @@ class AccountDialog(QDialog):
                 vals = [a.get("created_at"), (a.get("actor_username") or a.get("actor") or a.get("user_id")), a.get("action"), a.get("target"), str(a.get("meta") or "")]
                 for c,v in enumerate(vals): self.auditTable.setItem(i,c,QTableWidgetItem(str(v if v is not None else "")))
         self._run(lambda: self._api("GET", "/api/admin/audit"), ok, lambda m: None)
+
+    def load_admin_plans(self):
+        def ok(data):
+            self.admin_plans = data.get("plans") or []
+            self.adminPlansTable.setRowCount(len(self.admin_plans))
+            for i,p in enumerate(self.admin_plans):
+                vals = [p.get("id"), p.get("name_fa"), p.get("name_en"), p.get("price"), p.get("quota"), p.get("duration_days"), "yes" if p.get("active") else "no"]
+                for c,v in enumerate(vals): self.adminPlansTable.setItem(i,c,QTableWidgetItem(str(v if v is not None else "")))
+        self._run(lambda: self._api("GET", "/api/admin/plans"), ok, lambda m: self._set_status(m, True))
+
+    def _admin_plan_selected(self):
+        row = self.adminPlansTable.currentRow()
+        if row < 0 or row >= len(getattr(self, 'admin_plans', [])): return
+        p = self.admin_plans[row]
+        self.planId.setText(str(p.get("id") or ""))
+        self.planNameFa.setText(str(p.get("name_fa") or ""))
+        self.planNameEn.setText(str(p.get("name_en") or ""))
+        self.planPrice.setText(str(p.get("price") or 0))
+        self.planQuota.setText(str(p.get("quota") or 0))
+        self.planDays.setText(str(p.get("duration_days") or 0))
+        i = self.planPeriod.findText(str(p.get("period") or "month"))
+        if i >= 0: self.planPeriod.setCurrentIndex(i)
+        self.planActive.setChecked(bool(p.get("active")))
+        self.planFeaturesFa.setPlainText(str(p.get("features_fa") or ""))
+        self.planFeaturesEn.setPlainText(str(p.get("features_en") or ""))
+
+    def save_admin_plan(self):
+        pid = self.planId.text().strip()
+        if not pid:
+            self._set_status(self._L("یک پلن انتخاب کنید.","Select a plan."), True); return
+        try:
+            payload = {
+                "name_fa": self.planNameFa.text().strip(),
+                "name_en": self.planNameEn.text().strip(),
+                "price": int(self.planPrice.text().strip() or "0"),
+                "quota": int(self.planQuota.text().strip() or "0"),
+                "duration_days": int(self.planDays.text().strip() or "0"),
+                "period": self.planPeriod.currentText(),
+                "active": bool(self.planActive.isChecked()),
+                "features_fa": self.planFeaturesFa.toPlainText().strip(),
+                "features_en": self.planFeaturesEn.toPlainText().strip(),
+            }
+        except Exception:
+            self._set_status(self._L("مقادیر عددی نامعتبر است.","Invalid numeric values."), True); return
+        self._run(lambda: self._api("PUT", f"/api/admin/plans/{pid}", payload), lambda _d: (self._set_status(self._L("پلن ذخیره شد.","Plan saved.")), self.load_admin_plans(), self.refresh_all()), lambda m: self._set_status(m, True))
 class AnswerPanel(QWidget):
     """Frosted glass card: header, streamed answer, action tools, chips, input."""
 

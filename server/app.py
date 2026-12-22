@@ -166,6 +166,10 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 fail(403, "csrf_invalid", "Invalid or missing CSRF token.")
         if admin and user["role"] != "admin":
             fail(403, "admin_required", "Administrator access is required.")
+        if not admin and user["role"] != "admin":
+            settings = core.get_settings(conn)
+            if str(settings.get("maintenance_mode", "0")) == "1":
+                fail(503, "maintenance_mode", "Service is temporarily under maintenance. Please try again later.")
         last_seen = core.parse_iso(session["last_seen_at"])
         if last_seen is None or (core.utcnow() - last_seen).total_seconds() > 60:
             try:
@@ -356,6 +360,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     @app.post("/api/auth/register")
     def auth_register():
         conn = db()
+        settings = core.get_settings(conn)
+        if str(settings.get("registration_open", "1")) != "1":
+            fail(403, "registration_closed", "Registration is currently closed.")
         data = json_body()
         username = data.get("username")
         problem = core.username_problem(username)
@@ -1560,6 +1567,14 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             if len(value) > max_len:
                 fail(400, "setting_invalid", f"{key} is too long (max {max_len}).")
             updates[key] = value
+
+        def bool_field(key: str) -> None:
+            if key not in data:
+                return
+            updates[key] = "1" if bool(data.get(key)) else "0"
+
+        bool_field("registration_open")
+        bool_field("maintenance_mode")
 
         if "card_number" in data:
             raw_card = data.get("card_number")

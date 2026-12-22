@@ -71,6 +71,12 @@ public class MainActivity extends Activity {
         handleCaptureIntent(intent);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        maybeStartOverlay();
+    }
+
     private void maybeStartOverlay() {
         try {
             if (Settings.canDrawOverlays(this)) {
@@ -81,11 +87,24 @@ public class MainActivity extends Activity {
 
     public void requestOverlayAndCaptureSetup() {
         if (!Settings.canDrawOverlays(this)) {
-            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
+            Toast.makeText(this, "اجازه نمایش روی برنامه‌ها را فعال کنید", Toast.LENGTH_LONG).show();
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
+            return;
+        }
+        maybeStartOverlay();
+        // also guide user to accessibility
+        if (ScreenCaptureAccessibilityService.instance == null) {
+            Toast.makeText(this, "حالا سرویس Accessibility چشم را فعال کنید", Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception ignored) {}
         } else {
-            maybeStartOverlay();
-            Toast.makeText(this, "Capture button enabled", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "دکمه اسکرین‌شات فعال شد", Toast.LENGTH_SHORT).show();
         }
     }
 

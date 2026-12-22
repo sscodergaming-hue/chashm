@@ -30,8 +30,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import core
-from .upstream import (MessageError, error_detail, list_upstream_models, open_upstream,
-                       probe_upstream, sanitize_messages, trim_history, valid_upstream_url)
+from .upstream import (MessageError, error_detail, is_image_unsupported_error, list_upstream_models,
+                       open_upstream, probe_upstream, sanitize_messages, trim_history, valid_upstream_url)
 
 try:  # Pillow is only needed for receipt processing
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -1311,14 +1311,33 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 up_conn.close()
             except Exception:
                 pass
+            raw_text = raw.decode("utf-8", "replace")
             try:
-                parsed = json.loads(raw.decode("utf-8", "replace"))
+                parsed = json.loads(raw_text)
             except Exception:
                 refund_usage()
                 fail(502, "invalid_upstream_response", "The AI service returned an invalid response.")
             if not isinstance(parsed, dict) or parsed.get("error"):
                 refund_usage()
-                detail = error_detail(raw.decode("utf-8", "replace"))
+                detail = error_detail(raw_text)
+                fail(502, "upstream_error", "AI service error: " + detail)
+            # Some providers return image-unsupported failures as a normal 200 completion.
+            assistant_text = ""
+            try:
+                choices = parsed.get("choices") or []
+                msg0 = (choices[0] or {}).get("message") or {} if choices else {}
+                content = msg0.get("content")
+                if isinstance(content, str):
+                    assistant_text = content
+                elif isinstance(content, list):
+                    assistant_text = "".join(
+                        p.get("text", "") for p in content if isinstance(p, dict) and isinstance(p.get("text"), str)
+                    )
+            except Exception:
+                assistant_text = ""
+            if assistant_text and is_image_unsupported_error(assistant_text):
+                refund_usage()
+                detail = error_detail(assistant_text)
                 fail(502, "upstream_error", "AI service error: " + detail)
             mark_used()
             resp = jsonify(parsed)
@@ -1330,6 +1349,8 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
         def generate():
             delivered = False
+            buffered = b""
+            inspected = False
             try:
                 while True:
                     try:
@@ -1338,10 +1359,44 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                         chunk = up_resp.read(1024)
                     if not chunk:
                         break
+                    if not inspected:
+                        buffered += chunk
+                        sample = buffered.decode("utf-8", "replace")
+                        # If the very first payload is an image-unsupported error, replace it with a
+                        # friendly mapped error and refund quota. Otherwise flush immediately.
+                        if is_image_unsupported_error(sample):
+                            # Wait briefly for the rest of the small error payload so detection is stable.
+                            if len(buffered) < 8192 and b"[DONE]" not in buffered and b"\n\n" not in buffered:
+                                continue
+                            inspected = True
+                            msg = error_detail(sample)
+                            err_payload = {"error": {"message": msg, "type": "invalid_request_error", "code": "unsupported_image_input"}}
+                            yield ("data: " + json.dumps(err_payload, ensure_ascii=False) + "\n\n").encode("utf-8")
+                            yield b"data: [DONE]\n\n"
+                            return
+                        inspected = True
+                        if not delivered:
+                            delivered = True
+                            mark_used()
+                        yield buffered
+                        buffered = b""
+                        continue
                     if not delivered:
                         delivered = True
                         mark_used()
                     yield chunk
+                if buffered and not inspected:
+                    sample = buffered.decode("utf-8", "replace")
+                    if is_image_unsupported_error(sample):
+                        msg = error_detail(sample)
+                        err_payload = {"error": {"message": msg, "type": "invalid_request_error", "code": "unsupported_image_input"}}
+                        yield ("data: " + json.dumps(err_payload, ensure_ascii=False) + "\n\n").encode("utf-8")
+                        yield b"data: [DONE]\n\n"
+                        return
+                    if not delivered:
+                        delivered = True
+                        mark_used()
+                    yield buffered
             except GeneratorExit:
                 raise
             except Exception:

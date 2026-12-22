@@ -277,6 +277,34 @@ def probe_upstream(cfg: dict[str, Any], timeout: float = 30) -> dict[str, Any]:
     }
 
 
+IMAGE_UNSUPPORTED_MESSAGE = (
+    "این مدل ورودی تصویر را پشتیبانی نمی‌کند. لطفاً تصویر را حذف کنید یا از مدل/پلن دارای پشتیبانی تصویر استفاده کنید. "
+    "(This model does not support image input.)"
+)
+
+
+def is_image_unsupported_error(text: str) -> bool:
+    """True when an upstream/model message indicates image input is not supported."""
+    low = str(text or "").lower()
+    if not low:
+        return False
+    markers = (
+        "does not support image",
+        "image input",
+        "cannot read image",
+        "can't read image",
+        "cant read image",
+        "image inputs are not supported",
+        "images are not supported",
+        "vision is not supported",
+        "does not support vision",
+        "model does not support images",
+        "multimodal is not supported",
+        "does not support multimodal",
+    )
+    return any(m in low for m in markers)
+
+
 def error_detail(raw: str) -> str:
     detail = raw
     try:
@@ -289,7 +317,6 @@ def error_detail(raw: str) -> str:
     except Exception:
         pass
     text = str(detail)
-    low = text.lower()
-    if "does not support image" in low or "image input" in low or "cannot read image" in low:
-        return "این مدل ورودی تصویر را پشتیبانی نمی‌کند. لطفاً تصویر را حذف کنید یا از مدل/پلن دارای پشتیبانی تصویر استفاده کنید. (This model does not support image input.)"
+    if is_image_unsupported_error(text):
+        return IMAGE_UNSUPPORTED_MESSAGE
     return text[:400]

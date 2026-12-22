@@ -2002,6 +2002,33 @@ def build_messages(history: list) -> list:
     return msgs
 
 
+def _is_image_unsupported_error(text: str) -> bool:
+    low = str(text or "").lower()
+    if not low:
+        return False
+    markers = (
+        "does not support image",
+        "image input",
+        "cannot read image",
+        "can't read image",
+        "cant read image",
+        "image inputs are not supported",
+        "images are not supported",
+        "vision is not supported",
+        "does not support vision",
+        "model does not support images",
+        "multimodal is not supported",
+        "does not support multimodal",
+    )
+    return any(m in low for m in markers)
+
+
+IMAGE_UNSUPPORTED_MESSAGE = (
+    "این مدل ورودی تصویر را پشتیبانی نمی‌کند. تصویر را حذف کنید یا مدل/پلنی با پشتیبانی تصویر انتخاب کنید. "
+    "(This model does not support image input.)"
+)
+
+
 def _error_detail(raw: str) -> str:
     detail = raw
     try:
@@ -2012,7 +2039,10 @@ def _error_detail(raw: str) -> str:
             detail = str(err)
     except Exception:
         pass
-    return str(detail)[:400]
+    text = str(detail)
+    if _is_image_unsupported_error(text):
+        return IMAGE_UNSUPPORTED_MESSAGE
+    return text[:400]
 
 
 def _content_text(content) -> str:
@@ -3570,6 +3600,10 @@ class AnswerPanel(QWidget):
     def finish(self):
         if self._render_timer.isActive():
             self._render_timer.stop()
+        # Some upstreams return image-unsupported errors as normal assistant content.
+        if not self.error and self.raw and _is_image_unsupported_error(self.raw):
+            self.error = IMAGE_UNSUPPORTED_MESSAGE
+            self.raw = ""
         if self.error:
             self._render_error()
         elif self.raw:
@@ -3586,21 +3620,32 @@ class AnswerPanel(QWidget):
         self.sync_actions()
 
     def _render_error(self):
-        err_text = t("error_prefix") + str(self.error)
+        msg = str(self.error or "")
+        if _is_image_unsupported_error(msg):
+            msg = IMAGE_UNSUPPORTED_MESSAGE
+        err_text = t("error_prefix") + msg
         err_dir = _strong_dir(err_text) or ("rtl" if ui_rtl() else "ltr")
         align = "right" if err_dir == "rtl" else "left"
         err = (
             f'<div dir="{err_dir}" style="direction:{err_dir};text-align:{align};'
             f'color:#ff9aa5;line-height:170%">{html.escape(err_text)}</div>'
         )
-        if self.raw:
+        # Avoid duplicating the same upstream error when it arrived both as content and as an error event.
+        raw = self.raw or ""
+        if raw and not (_is_image_unsupported_error(raw) and _is_image_unsupported_error(msg)):
             raw_dir = answer_direction(self.raw)
             self.answer.setHtml(md_to_html(self.raw, raw_dir) + "<br>" + err)
         else:
             self.answer.setHtml(err)
 
     def show_error(self, msg):
-        self.error = msg or t("err_empty")
+        msg = str(msg or t("err_empty"))
+        if _is_image_unsupported_error(msg):
+            msg = IMAGE_UNSUPPORTED_MESSAGE
+        # If the same error was already streamed as content, keep a single friendly error.
+        if self.raw and _is_image_unsupported_error(self.raw):
+            self.raw = ""
+        self.error = msg
         self.waiting.hide()
         self._render_error()
         self._scroll()

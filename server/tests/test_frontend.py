@@ -59,13 +59,13 @@ class FrontendStaticTests(unittest.TestCase):
     # ---------------------------------------------------------------- pages
     def test_pages_served_with_csp_and_external_scripts(self):
         pages = {
-            "/": "index.html",
-            "/app": "app.html",
-            "/admin": "admin.html",
+            "/": ("index.html", self.web_client),      # public download page
+            "/app": ("app.html", self.client),          # embedded client only
+            "/admin": ("admin.html", self.client),      # embedded client only
         }
-        for route, filename in pages.items():
+        for route, (filename, client) in pages.items():
             with self.subTest(route=route):
-                res = self.client.get(route)
+                res = client.get(route)
                 self.assertEqual(res.status_code, 200)
                 self.assertIn("text/html", res.headers.get("Content-Type", ""))
                 html = res.get_data(as_text=True)
@@ -96,7 +96,8 @@ class FrontendStaticTests(unittest.TestCase):
             "/admin": ["common.js", "admin.js"],
         }
         for route, scripts in expectations.items():
-            html = self.client.get(route).get_data(as_text=True)
+            c = self.web_client if route == "/" else self.client
+            html = c.get(route).get_data(as_text=True)
             for name in scripts:
                 self.assertIn(f'src="/static/js/{name}"', html)
         admin_html = self.client.get("/admin").get_data(as_text=True)
@@ -107,11 +108,14 @@ class FrontendStaticTests(unittest.TestCase):
         for route in ("/app", "/admin"):
             res = self.web_client.get(route)
             self.assertIn(res.status_code, (302, 303, 307), route)
-            self.assertEqual(res.headers.get("Location", "").rstrip("/").endswith("/") or res.headers.get("Location"), res.headers.get("Location"))
             self.assertTrue(res.headers.get("Location", "").endswith("/"), route)
         # Download page remains public.
         res = self.web_client.get("/")
         self.assertEqual(res.status_code, 200)
+        # Embedded clients opening root should be sent to the app panel.
+        res = self.client.get("/")
+        self.assertIn(res.status_code, (302, 303, 307))
+        self.assertTrue(res.headers.get("Location", "").endswith("/app"))
 
     # --------------------------------------------------------------- assets
     def test_static_files_and_mimetypes(self):

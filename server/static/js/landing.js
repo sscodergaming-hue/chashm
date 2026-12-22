@@ -103,13 +103,10 @@
   }
 
   function choosePlan(planId) {
-    if (!state.user) {
-      try { sessionStorage.setItem("chashm_pending_plan", planId); } catch (e) { /* ignore */ }
-      openAuth("register");
-      return;
-    }
+    // Panel is client-only; web landing is download-only.
     try { sessionStorage.setItem("chashm_pending_plan", planId); } catch (e) { /* ignore */ }
-    location.href = "/app#plans";
+    const dl = document.getElementById("download");
+    if (dl) dl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ------------------------------------------------------------------ auth */
@@ -256,8 +253,8 @@
     const authBtn = e.target.closest("[data-auth-open]");
     if (authBtn) {
       e.preventDefault();
-      if (authBtn.getAttribute("data-go-app") === "1" || state.user) { location.href = "/app"; return; }
-      openAuth(authBtn.getAttribute("data-auth-open"));
+      const dl = document.getElementById("download");
+      if (dl) dl.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     const buy = e.target.closest("[data-plan-buy]");
@@ -275,7 +272,8 @@
     await loadPlans();
     const hash = (location.hash || "").replace("#", "");
     if (hash === "login" || hash === "register") {
-      if (!state.user) openAuth(hash);
+      const dl = document.getElementById("download");
+      if (dl) dl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
 })();

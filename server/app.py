@@ -363,6 +363,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/")
     def page_index():
+        # Embedded clients should land in the app panel, not the public download page.
+        if _is_client_request():
+            return redirect("/app", code=302)
         return _serve_page("index.html")
 
     @app.get("/app")

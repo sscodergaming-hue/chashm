@@ -238,7 +238,7 @@ public class MainActivity extends Activity {
         }
         progress.setProgress(0);
         progress.setVisibility(View.VISIBLE);
-        webView.loadUrl(normalized);
+        webView.loadUrl(normalized + "/app");
     }
 
     private void showSetupDialog(boolean allowCancel) {

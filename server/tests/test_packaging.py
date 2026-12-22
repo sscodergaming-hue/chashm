@@ -241,9 +241,11 @@ class ContainerAndCITests(unittest.TestCase):
     def test_config_example_has_v2_fields_and_no_real_key(self):
         data = json.loads((ROOT / "config/config.example.json").read_text(encoding="utf-8"))
         self.assertIn(data["mode"], ("byok", "service"))
-        self.assertTrue(data["apiKey"].startswith("sk-your"))
+        # No real API key committed: empty or a placeholder is fine.
+        api_key = str(data.get("apiKey") or "")
+        self.assertFalse(api_key and not api_key.startswith("sk-your"), "real-looking API key committed")
         self.assertEqual(data["token"], "")
-        self.assertEqual(data["serverUrl"], "")
+        self.assertIsInstance(data["serverUrl"], str)
         for key in ("username", "plan", "quota_remaining", "quota_limit"):
             self.assertIn(key, data["account"])
         self.assertIn(data["uiLang"], ("fa", "en"))

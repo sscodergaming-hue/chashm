@@ -269,6 +269,8 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     year();
+    const origin = document.getElementById("serverOrigin");
+    if (origin) origin.textContent = window.location.origin;
     await refreshSession();
     await loadPlans();
     const hash = (location.hash || "").replace("#", "");

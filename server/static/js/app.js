@@ -1422,7 +1422,19 @@
       bar.innerHTML = `<div><strong>Update ${esc(v)}</strong><div class="small">${esc(msg)}</div></div>`;
       const actions = document.createElement('div');
       actions.style.display='flex'; actions.style.gap='.5rem';
-      if (d.url) { const a=document.createElement('a'); a.className='btn btn-sm btn-primary'; a.href=d.url; a.target='_blank'; a.rel='noopener'; a.textContent='Download'; actions.appendChild(a); }
+      const dl = (function(){ 
+        const u=(d.url||'').trim();
+        const ua=navigator.userAgent||'';
+        const isAndroid=/Android/i.test(ua);
+        const isWin=/Windows/i.test(ua);
+        const isLinux=/Linux/i.test(ua) && !isAndroid;
+        if(u && !/\/releases\/latest\/?$/.test(u)) return u;
+        if(isAndroid) return 'https://github.com/sscodergaming-hue/chashm/releases/latest/download/Chashm-Android.apk';
+        if(isWin) return 'https://github.com/sscodergaming-hue/chashm/releases/latest/download/Chashm-Windows-x64.zip';
+        if(isLinux) return 'https://github.com/sscodergaming-hue/chashm#linux-wayland--hyprland--omarchy';
+        return u || 'https://github.com/sscodergaming-hue/chashm/releases/latest';
+      })();
+      if (dl) { const a=document.createElement('a'); a.className='btn btn-sm btn-primary'; a.href=dl; a.target='_blank'; a.rel='noopener'; a.textContent=(/Android/i.test(navigator.userAgent)?'دانلود APK':'Download'); actions.appendChild(a); }
       const x=document.createElement('button'); x.className='btn btn-sm'; x.textContent='Later'; x.onclick=()=>{ localStorage.setItem('chashm_dismissed_version', v); bar.remove(); }; actions.appendChild(x);
       bar.appendChild(actions);
       document.body.appendChild(bar);

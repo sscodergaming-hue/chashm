@@ -288,4 +288,8 @@ def error_detail(raw: str) -> str:
             detail = str(err)
     except Exception:
         pass
-    return str(detail)[:400]
+    text = str(detail)
+    low = text.lower()
+    if "does not support image" in low or "image input" in low or "cannot read image" in low:
+        return "این مدل ورودی تصویر را پشتیبانی نمی‌کند. لطفاً تصویر را حذف کنید یا از مدل/پلن دارای پشتیبانی تصویر استفاده کنید. (This model does not support image input.)"
+    return text[:400]

@@ -45,7 +45,7 @@ Files:
 | File | Purpose |
 |---|---|
 | `chashm.spec` | PyInstaller one-file, windowed build with icon and version info |
-| `version_info.txt` | Windows executable metadata (product version 2.0.0) |
+| `version_info.txt` | Windows executable metadata (product version 2.4.1) |
 | `requirements-build.txt` | Build-time dependencies (PySide6 + PyInstaller) |
 | `build.ps1` | Local PowerShell build helper |
 | `../../assets/chashm.ico` | Multi-size application icon |

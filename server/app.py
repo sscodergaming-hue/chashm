@@ -402,7 +402,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "chashm", "version": "2.1.0"})
+        return jsonify({"status": "ok", "service": "chashm", "version": "2.4.1"})
 
     @app.get("/api/app-update")
     def app_update():

@@ -41,7 +41,7 @@ CONFIG_PATH = Path.home() / ".config" / "lens-eye" / "config.json"
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 PID_PATH = RUNTIME_DIR / "lens-eye-overlay.pid"
 DEFAULT_BASE_URL = "https://api.gapgpt.ir/v1"
-DEFAULT_SERVER_URL = "http://185.94.180.182:8787"
+DEFAULT_SERVER_URL = "http://127.0.0.1:0"
 
 # --------------------------------------------------------------------------
 # languages (UI + answer)
@@ -1758,8 +1758,22 @@ def valid_base_url(base: str) -> bool:
 # Chashm account / subscription service helpers
 # --------------------------------------------------------------------------
 def config_ready(cfg: dict) -> bool:
-    # Server connection is required for chat.
-    return valid_base_url(str(cfg.get("serverUrl") or "")) and bool(cfg.get("token"))
+    # Server mode requires serverUrl + token; BYOK mode requires baseUrl + apiKey.
+    has_token = bool(cfg.get("token"))
+    has_api_key = bool(cfg.get("apiKey"))
+    server_url = str(cfg.get("serverUrl") or "").strip()
+    base_url = str(cfg.get("baseUrl") or "").strip()
+    if has_token and has_api_key:
+        # Both modes configured - check both are valid (unusual but possible).
+        return valid_base_url(server_url) and valid_base_url(base_url)
+    if has_token:
+        # Service mode: requires valid serverUrl + token.
+        return valid_base_url(server_url)
+    if has_api_key:
+        # BYOK mode: requires valid baseUrl + apiKey.
+        return valid_base_url(base_url)
+    # Neither mode fully configured.
+    return False
 
 
 def service_plan_label(plan_id: str) -> str:
@@ -2199,19 +2213,32 @@ def stream_chat_service(cfg: dict, messages: list, on_chunk, on_error, stop_even
 
 
 def stream_chat(cfg: dict, messages: list, on_chunk, on_error, stop_event=None, on_meta=None) -> None:
-    # Chat is allowed only through the Chashm server.
-    if not valid_base_url(str(cfg.get("serverUrl") or "")) or not cfg.get("token"):
-        on_error(t("service_need_login") + f" ({t('service_server')}: {cfg.get('serverUrl') or DEFAULT_SERVER_URL})")
+    # Chat is allowed through the Chashm server (service mode) or via BYOK API.
+    server_url = str(cfg.get("serverUrl") or "").strip()
+    base_url = str(cfg.get("baseUrl") or "").strip()
+    has_token = bool(cfg.get("token"))
+    has_api_key = bool(cfg.get("apiKey"))
+    # Service mode requires serverUrl + token; BYOK mode requires baseUrl + apiKey.
+    if has_token and not valid_base_url(server_url):
+        on_error(t("service_need_login") + f" ({t('service_server')}: {server_url or DEFAULT_SERVER_URL})")
         return
-    stream_chat_service(cfg, messages, on_chunk, on_error, stop_event, on_meta)
-    return
-
+    if has_api_key and not valid_base_url(base_url):
+        on_error(t("err_invalid_url"))
+        return
+    if not has_token and not has_api_key:
+        on_error(t("service_need_login") + f" ({t('service_server')}: {server_url or DEFAULT_SERVER_URL})")
+        return
+    # Continue to actual chat implementation.
     def stopped() -> bool:
         return stop_event is not None and stop_event.is_set()
 
     conn = None
     try:
-        base = str(cfg.get("baseUrl") or "").strip().rstrip("/")
+        # Use serverUrl for service mode, baseUrl for BYOK mode.
+        if cfg.get("mode") == "service":
+            base = str(cfg.get("serverUrl") or "").strip().rstrip("/")
+        else:
+            base = str(cfg.get("baseUrl") or "").strip().rstrip("/")
         if not valid_base_url(base):
             on_error(t("err_invalid_url"))
             return

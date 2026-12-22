@@ -20,7 +20,7 @@ server.
 | Admin panel | `/admin` | Approve/reject payments (with receipt viewer), manage users, plans, prices, card details, upstream AI settings, audit log |
 | PWA | `/manifest.webmanifest`, `/sw.js` | Installable on Android/desktop browsers with offline shell |
 | API | `/api/*` | JSON API for web, desktop and mobile clients |
-| Health | `/api/health` | `{"status":"ok","service":"chashm","version":"2.0.0"}` |
+| Health | `/api/health` | `{"status":"ok","service":"chashm","version":"2.4.1"}` |
 
 The default plans (editable by the admin) are: **Free** — 2 searches per week;
 **Plus Monthly** — 300 searches / 30 days; **Pro Monthly** — 2,000 searches /

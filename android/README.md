@@ -66,7 +66,7 @@ at it before building.
 | `app/src/main/java/com/chashm/app/MainActivity.java` | WebView shell, server setup, uploads, navigation |
 | `app/src/main/AndroidManifest.xml` | Permissions (only `INTERNET`), theme, launcher |
 | `app/src/main/res/` | Layout, dark theme, icons, English + Persian native strings |
-| `app/build.gradle` | Application ID `com.chashm.app`, version 2.0.0, minSdk 24 |
+| `app/build.gradle` | Application ID `com.chashm.app`, version 2.4.1, minSdk 24 |
 | `settings.gradle`, `build.gradle` | Gradle project configuration |
 
 Changing the web UI does not require a new APK: the wrapper loads the files

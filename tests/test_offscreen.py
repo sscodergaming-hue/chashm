@@ -481,10 +481,10 @@ def check_account_mode():
     o.CONFIG_PATH.write_text(json.dumps({"mode": "service", "serverUrl": "ftp://bad", "token": "tok-123"}),
                              encoding="utf-8")
     cfg = o.load_config()
-    assert cfg["serverUrl"] == "" and cfg["token"] == "" and o.config_ready(cfg) is False
-    cfg = {"mode": "byok", "apiKey": "k", "model": "m"}
+    assert cfg["serverUrl"] == o.DEFAULT_SERVER_URL and cfg["token"] == "" and o.config_ready(cfg) is False
+    cfg = {"mode": "byok", "baseUrl": "http://127.0.0.1/v1", "apiKey": "k", "model": "m"}
     assert o.config_ready(cfg) is True
-    assert o.config_ready({"mode": "byok", "apiKey": "", "model": "m"}) is False
+    assert o.config_ready({"mode": "byok", "baseUrl": "http://127.0.0.1/v1", "apiKey": "", "model": "m"}) is False
     assert o.config_ready({"mode": "service", "serverUrl": "https://x.test", "token": ""}) is False
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), ServiceMockHandler)

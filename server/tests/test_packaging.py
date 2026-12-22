@@ -42,7 +42,7 @@ class AndroidPackagingTests(unittest.TestCase):
         self.assertIn('applicationId "com.chashm.app"', app_gradle)
         self.assertIn("compileSdk 35", app_gradle)
         self.assertIn("minSdk 24", app_gradle)
-        self.assertIn('versionName "2.0.0"', app_gradle)
+        self.assertIn('versionName "2.4.1"', app_gradle)
         self.assertIn("signingConfig signingConfigs.debug", app_gradle)
         # The wrapper must stay dependency-free (framework WebView only).
         self.assertNotRegex(app_gradle, r"(?m)^\s*implementation\s")

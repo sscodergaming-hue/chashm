@@ -1683,8 +1683,8 @@ def load_config() -> dict:
         data["apiKey"] = ""
     if not isinstance(data.get("token"), str):
         data["token"] = ""
-    if data.get("mode") not in ("byok", "service"):
-        data["mode"] = "byok"
+    # Server mode is required.
+    data["mode"] = "service"
     if not isinstance(data.get("serverUrl"), str):
         data["serverUrl"] = DEFAULT_SERVER_URL
     data["serverUrl"] = data["serverUrl"].strip().rstrip("/")
@@ -1758,9 +1758,8 @@ def valid_base_url(base: str) -> bool:
 # Chashm account / subscription service helpers
 # --------------------------------------------------------------------------
 def config_ready(cfg: dict) -> bool:
-    if cfg.get("mode") == "service":
-        return valid_base_url(str(cfg.get("serverUrl") or "")) and bool(cfg.get("token"))
-    return bool(cfg.get("apiKey")) and bool(cfg.get("model"))
+    # Server connection is required for chat.
+    return valid_base_url(str(cfg.get("serverUrl") or "")) and bool(cfg.get("token"))
 
 
 def service_plan_label(plan_id: str) -> str:
@@ -2170,9 +2169,12 @@ def stream_chat_service(cfg: dict, messages: list, on_chunk, on_error, stop_even
 
 
 def stream_chat(cfg: dict, messages: list, on_chunk, on_error, stop_event=None, on_meta=None) -> None:
-    if cfg.get("mode") == "service":
-        stream_chat_service(cfg, messages, on_chunk, on_error, stop_event, on_meta)
+    # Chat is allowed only through the Chashm server.
+    if not valid_base_url(str(cfg.get("serverUrl") or "")) or not cfg.get("token"):
+        on_error(t("service_need_login") + f" ({t('service_server')}: {cfg.get('serverUrl') or DEFAULT_SERVER_URL})")
         return
+    stream_chat_service(cfg, messages, on_chunk, on_error, stop_event, on_meta)
+    return
 
     def stopped() -> bool:
         return stop_event is not None and stop_event.is_set()

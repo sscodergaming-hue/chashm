@@ -20,7 +20,7 @@
 
 **أشِر إلى أي شيء على شاشتك، واسأل ما تشاء.**
 
-«چشم» (Chashm) أداة محلية بأسلوب Google Lens تعمل كطبقة فوق الشاشة في **Hyprland / Omarchy على Wayland**. اضغط `SUPER + SHIFT + Z`، ارسم مستطيلاً حول أي منطقة (أو خُذ الشاشة كاملة / الصق صورة من الحافظة)، وستظهر الإجابة مباشرةً كلمةً بكلمةً في لوحة زجاجية داكنة — عبر **أي API متوافق مع OpenAI** يدعم الرؤية (الافتراضي GapGPT). مفتاح API يبقى على جهازك فقط.
+«چشم» (Chashm) أداة محلية بأسلوب an AI screen lens تعمل كطبقة فوق الشاشة في **Hyprland / Omarchy على Wayland**. اضغط `SUPER + SHIFT + Z`، ارسم مستطيلاً حول أي منطقة (أو خُذ الشاشة كاملة / الصق صورة من الحافظة)، وستظهر الإجابة مباشرةً كلمةً بكلمةً في لوحة زجاجية داكنة — عبر **أي API متوافق مع OpenAI** يدعم الرؤية (الافتراضي GapGPT). مفتاح API يبقى على جهازك فقط.
 
 > الحالة: **الإصدار 2.0** — حسابات واشتراكات ومدفوعات بموافقة المدير ولوحة ويب/PWA ووضع الحساب على سطح المكتب وإصدارات Windows وAndroid. تم التحقق عبر اختبارات الخادم/الواجهة/الحزم واختبارات Qt بوضع offscreen؛ لم يتم تشغيل الطبقة الحية أو خادم إنتاجي أثناء تجهيز الإصدار.
 
@@ -34,7 +34,7 @@
 
 ## 🆕 الجديد في 2.0
 
-يضيف الإصدار 2.0 **حسابات Chashm** على خادم ذاتي الاستضافة: خطط مجانية / Plus / Pro مع حصص أسبوعية أو شهرية، ودفع بالتحويل من بطاقة إلى بطاقة مع موافقة المدير ورفع صورة الإيصال، ولوحة ويب ثنائية اللغة (`/app`) ولوحة إدارة (`/admin`) وتطبيق PWA. يدعم سطح المكتب الآن وضع **حساب Chashm (اشتراك)** إلى جانب **مفتاح API الخاص بي (BYOK)**، وتتوفر إصدارات **Windows** (`Chashm.exe`) و**Android** (`Chashm-Android.apk`).
+يضيف الإصدار 2.0 **حسابات Chashm** على خادم ذاتي الاستضافة: خطط مجانية / Plus / Pro مع حصص أسبوعية أو شهرية، ودفع بالتحويل من بطاقة إلى بطاقة مع موافقة المدير ورفع صورة الإيصال، ولوحة ويب ثنائية اللغة (`(desktop account panel)`) ولوحة إدارة (`(desktop admin panel)`) وتطبيق PWA. يدعم سطح المكتب الآن وضع **حساب Chashm (اشتراك)** إلى جانب **مفتاح API الخاص بي (BYOK)**، وتتوفر إصدارات **Windows** (`Chashm.exe`) و**Android** (`Chashm-Android.apk`).
 
 > **الاشتراكات تتطلب خادماً منشوراً.** راجع [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). لا يحتوي أي تطبيق على مفاتيح ذكاء اصطناعي أو بيانات دفع؛ وضع BYOK يعمل دون خادم.
 
@@ -119,8 +119,8 @@ cd chashm
 
 1. نسخ `overlay.py` إلى `~/.local/share/lens-eye/overlay.py`.
 2. نسخ المشغّل إلى `~/.local/bin/lens-eye`.
-3. نسخ الأيقونة إلى `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg`.
-4. إنشاء ملف سطح المكتب (مع إجراء **Settings**) في `~/.local/share/applications/lens-eye.desktop`.
+3. نسخ الأيقونة إلى `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg`.
+4. إنشاء ملف سطح المكتب (مع إجراء **Settings**) في `~/.local/share(desktop account panel)lications/lens-eye.desktop`.
 5. إضافة كتلة محدّدة بعلامات وقابلة للتكرار إلى إعدادات Hyprland:
    - إعداد Lua/Omarchy: `~/.config/hypr/bindings.lua` و`~/.config/hypr/looknfeel.lua`
    - الإعداد الكلاسيكي: `~/.config/hypr/hyprland.conf`
@@ -290,4 +290,4 @@ bash -n install.sh uninstall.sh bin/lens-eye
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-«چشم» مشروع مستقل وغير تابع لـ Google Lens أو GapGPT. «متوافق مع OpenAI» يعني استخدام صيغة `/chat/completions` الشائعة؛ وأنت تختار المزوّد.
+«چشم» مشروع مستقل وغير تابع لـ an AI screen lens أو GapGPT. «متوافق مع OpenAI» يعني استخدام صيغة `/chat/completions` الشائعة؛ وأنت تختار المزوّد.

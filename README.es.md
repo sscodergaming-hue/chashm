@@ -20,7 +20,7 @@
 
 **Apunta a cualquier cosa de tu pantalla. Pregunta lo que quieras.**
 
-Chashm es una herramienta local con estilo Google Lens para **Hyprland / Omarchy en Wayland**: una capa oscura a pantalla completa. Pulsa `SUPER + SHIFT + Z`, arrastra para seleccionar una región (o captura toda la pantalla / pega una imagen) y recibe una respuesta en streaming dentro de un panel de cristal esmerilado, usando **cualquier API de visión compatible con OpenAI** (GapGPT por defecto). Tu clave API se queda en tu equipo.
+Chashm es una herramienta local con estilo an AI screen lens para **Hyprland / Omarchy en Wayland**: una capa oscura a pantalla completa. Pulsa `SUPER + SHIFT + Z`, arrastra para seleccionar una región (o captura toda la pantalla / pega una imagen) y recibe una respuesta en streaming dentro de un panel de cristal esmerilado, usando **cualquier API de visión compatible con OpenAI** (GapGPT por defecto). Tu clave API se queda en tu equipo.
 
 > Estado: **v2.0** — cuentas, suscripciones, pagos aprobados por el administrador, panel web/PWA, modo cuenta en escritorio y versiones para Windows y Android. Verificado con pruebas de backend/frontend/empaquetado, pruebas Qt offscreen y servidores simulados locales; no se lanzó la capa en vivo, ni una API real ni un servidor de producción durante la preparación.
 
@@ -34,7 +34,7 @@ Chashm es una herramienta local con estilo Google Lens para **Hyprland / Omarchy
 
 ## 🆕 Novedades en 2.0
 
-La versión 2.0 añade **cuentas Chashm** en un servidor propio: planes Free / Plus / Pro con cuotas semanales o mensuales, pago por transferencia de tarjeta a tarjeta con aprobación del administrador y subida de recibo, panel web bilingüe (`/app`), panel de administración (`/admin`), PWA y escritorio con el modo **Cuenta Chashm (suscripción)** junto a **Mi propia clave API (BYOK)**. También hay versiones para **Windows** (`Chashm.exe`) y **Android** (`Chashm-Android.apk`).
+La versión 2.0 añade **cuentas Chashm** en un servidor propio: planes Free / Plus / Pro con cuotas semanales o mensuales, pago por transferencia de tarjeta a tarjeta con aprobación del administrador y subida de recibo, panel web bilingüe (`(desktop account panel)`), panel de administración (`(desktop admin panel)`), PWA y escritorio con el modo **Cuenta Chashm (suscripción)** junto a **Mi propia clave API (BYOK)**. También hay versiones para **Windows** (`Chashm.exe`) y **Android** (`Chashm-Android.apk`).
 
 > **Las suscripciones necesitan un servidor desplegado.** Guía: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Ninguna app incluye claves de IA ni datos de pago; BYOK sigue funcionando sin servidor.
 
@@ -119,8 +119,8 @@ Listo. El instalador se ejecuta como tu usuario (sin root) y:
 
 1. Copia `overlay.py` en `~/.local/share/lens-eye/overlay.py`.
 2. Instala el lanzador en `~/.local/bin/lens-eye`.
-3. Instala el icono en `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg`.
-4. Instala la entrada de escritorio (con acción **Settings**) en `~/.local/share/applications/lens-eye.desktop`.
+3. Instala el icono en `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg`.
+4. Instala la entrada de escritorio (con acción **Settings**) en `~/.local/share(desktop account panel)lications/lens-eye.desktop`.
 5. Añade un bloque marcado e idempotente a tu configuración de Hyprland:
    - Lua/Omarchy: `~/.config/hypr/bindings.lua` y `~/.config/hypr/looknfeel.lua`
    - Configuración clásica: `~/.config/hypr/hyprland.conf`
@@ -271,4 +271,4 @@ El desinstalador solo quita los bloques marcados que añadió, recarga Hyprland 
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm es un proyecto independiente y no está afiliado a Google Lens ni a GapGPT. «Compatible con OpenAI» significa que usa el formato común `/chat/completions`; tú eliges el proveedor.
+Chashm es un proyecto independiente y no está afiliado a an AI screen lens ni a GapGPT. «Compatible con OpenAI» significa que usa el formato común `/chat/completions`; tú eliges el proveedor.

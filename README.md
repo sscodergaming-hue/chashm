@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="چشم — Chashm: AI lens for Hyprland, Windows, Android and the web" width="100%">
+  <img src="docs/banner.png" alt="Chashm — AI screen lens for Linux and Windows" width="100%">
 </p>
 
 <p align="center">
@@ -20,11 +20,13 @@
 
 **Point at anything on your screen. Ask anything.**
 
-Chashm is a Google Lens–style screen overlay for **Hyprland / Omarchy on Wayland** and **Windows 10/11**, plus a web app/PWA and an **Android** app. Press `SUPER + SHIFT + Z`, drag a region of your screen (or grab the whole screen / paste an image), and a streaming answer appears in a frosted glass panel.
+Chashm is a desktop AI screen overlay for **Linux (Hyprland / Omarchy on Wayland)** and **Windows 10/11**. Press `SUPER + SHIFT + Z`, select a region of your screen (or capture the full screen / paste an image), and a streaming answer appears in a glass panel.
 
-Version 2.0 adds **optional Chashm accounts**: a self-hosted server with Free / Plus / Pro plans, weekly or monthly quotas, **card-to-card payments approved by an admin**, receipt uploads, an admin panel and a polished bilingual web panel. You can still use your own OpenAI-compatible API key (BYOK) with no server at all.
+Chashm can work in two modes:
+- **BYOK** — use your own OpenAI-compatible API key (no server required).
+- **Chashm account** — connect the desktop app to your self-hosted Chashm server for accounts, plans/quotas, card-to-card payments (with receipt review), and admin management.
 
-> Status: **v2.0** — accounts, subscriptions, admin-reviewed payments, web panel/PWA, desktop account mode, and Windows/Android releases. Verified with backend/frontend/packaging tests, offscreen Qt tests and local mock HTTP servers; no live overlay, real API or production server was launched while preparing this release.
+The account/admin panel is built into the desktop app (`lens-eye --account`). The server is API-only and is meant to be deployed on your own VPS.
 
 ![Selection overlay](docs/preview-select.png)
 
@@ -34,19 +36,13 @@ Version 2.0 adds **optional Chashm accounts**: a self-hosted server with Free / 
 
 ---
 
-## 🆕 What's new in 2.0
+## What it includes
 
-- **Accounts & secure login** — registration, scrypt password hashes, HttpOnly cookie sessions with CSRF protection for the web, hashed Bearer tokens for desktop/mobile, login rate limiting, session management and password change.
-- **Plans & quotas managed by the admin** — Free (2 searches per week), Plus Monthly (300/month by default), Pro Monthly (2,000/month + a separate Pro model). Names, prices, durations, quotas and feature lists are editable in the admin panel.
-- **Card-to-card payments with approval** — the admin publishes card number, card holder, bank and instructions; users create a payment order, transfer the exact amount, upload a receipt photo and transfer date; the admin reviews the receipt image and approves or rejects with a note. Approval activates or extends the plan; rejected payments can be resubmitted.
-- **Admin panel (`/admin`)** — overview stats, pending payments queue with receipt viewer/time-line, user management (plan, quota, enable/disable, role), plan & price editor, payment and AI settings, audit log.
-- **User panel + PWA (`/app`)** — AI lens in the browser, live quota, upgrade and payment history, drag-and-drop receipt upload, account/sessions; installable on Android and desktop with an offline shell.
-- **Desktop account mode** — the overlay's Settings now has **Connection → Chashm account (subscription)** alongside **My own API key (BYOK)**. The panel header shows plan, remaining/total quota and model; expired sessions and exhausted quotas show clear messages with an upgrade link.
-- **Windows release** — PyInstaller build (`Chashm.exe`) with Qt screen capture and system clipboard; the Linux overlay keeps Hyprland/grim integration.
-- **Android release** — a tiny dependency-free WebView app with first-run server setup, receipt image picker, RTL support, dark theme and external-link handling.
-- **Self-hosted backend** — Flask + SQLite + Pillow, streaming AI proxy with strict message validation and quota refund on upstream errors, Docker/Compose, Caddy/Nginx examples, and `.github/workflows/release.yml` that tests and builds Linux, Windows and Android artifacts.
-
-Full release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
+- **Desktop overlay** — region capture, full-screen capture, clipboard image, magnifier, streaming answers, follow-up chat, quick actions (OCR/translate/summarize/copy/save).
+- **BYOK mode** — connect directly to any OpenAI-compatible vision API with your own key.
+- **Account mode** — sign in to your Chashm server from the desktop app; quota/plan is shown in the app.
+- **Desktop account/admin panel** — login/register, plan & quota, buy plan, upload payment receipt, payment history, sessions/password, and admin tools (users, plans, payments review/approve/reject, settings, audit).
+- **Self-hosted API server** — Flask + SQLite, secure auth, plan/quota management, card-to-card payment workflow with receipt approval, Docker deployment.
 
 ---
 
@@ -60,7 +56,7 @@ Full release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 - **Quick chips** — *What's this?*, *Read text* (OCR), *Translate* (into your chosen answer language), *Details*, *Summarize*.
 - **Action tools** — copy answer, copy image, save image (PNG/JPEG), retry after an error, rescan a new region, open settings.
 - **Persistent Wayland clipboard** — text/image copies go through `wl-copy` when available, so they survive closing the overlay (Qt clipboard as fallback; native clipboard on Windows).
-- **42 answer languages, 19 UI languages (desktop)** — separate interface and answer languages, RTL/LTR layout, automatic direction per answer, and script-aware fonts. The web panel is fully bilingual Persian/English with RTL/LTR.
+- **42 answer languages, 19 UI languages (desktop)** — separate interface and answer languages, RTL/LTR layout, automatic direction per answer, and script-aware fonts.
 - **Two connection modes** — bring your own OpenAI-compatible key (BYOK, default) or sign in to your Chashm account on your self-hosted server (subscription, quota displayed live).
 - **Local & private (BYOK)** — API key stored only in `~/.config/lens-eye/config.json` with mode `600` (atomic writes); no telemetry, no history on disk; screenshots go only to the provider you configure.
 - **Hardened networking** — SSE and non-SSE responses, wrong `Content-Type`, list-style content parts, clean error messages, cancellation of stale requests, and history rollback when a request fails.
@@ -87,7 +83,7 @@ Full release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 **Desktop interface languages (19, complete translations):** فارسی, English, العربية, Türkçe, Русский, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Italiano, Português, हिन्दी, Bahasa Indonesia, Nederlands, Українська, עברית, اردو.
 
-**Web panel:** Persian and English (RTL/LTR), with 42 answer languages available through the lens. **Android native chrome:** English and Persian; the web content inside is bilingual.
+The desktop app UI supports 19 interface languages; answers can be returned in 42 languages.
 
 - **Answer language = Auto** (default): replies in the language of your latest message, or your UI language for app-generated prompts.
 - **Answer language = fixed**: always replies in the selected language while quoting image text in its original language.
@@ -409,4 +405,4 @@ The uninstaller removes only the marked Hyprland blocks it added, reloads Hyprla
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm is an independent project and is not affiliated with Google Lens or GapGPT. “OpenAI-compatible” means it speaks the common `/chat/completions` API format; you choose which provider to use.
+Chashm is an independent project and is not affiliated with an AI screen lens or GapGPT. “OpenAI-compatible” means it speaks the common `/chat/completions` API format; you choose which provider to use.

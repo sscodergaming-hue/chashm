@@ -34,7 +34,7 @@ Chashm は **Wayland 上の Hyprland / Omarchy** 向けの、Google レンズ風
 
 ## 🆕 v2.0 の新機能
 
-v2.0 では、セルフホスト型サーバーによる **Chashm アカウント** を追加しました。無料 / Plus / Pro プラン（週次・月次の利用枠）、管理者承認付きのカード間振込とレシート画像アップロード、バイリンガルの Web パネル（`/app`）、管理パネル（`/admin`）、PWA、そして **Chashm アカウント（サブスクリプション）** モード（従来の **自分の API キー（BYOK）** と併存）を備えたデスクトップ版です。**Windows**（`Chashm.exe`）と **Android**（`Chashm-Android.apk`）向けビルドも提供します。
+v2.0 では、セルフホスト型サーバーによる **Chashm アカウント** を追加しました。無料 / Plus / Pro プラン（週次・月次の利用枠）、管理者承認付きのカード間振込とレシート画像アップロード、バイリンガルの Web パネル（`(desktop account panel)`）、管理パネル（`(desktop admin panel)`）、PWA、そして **Chashm アカウント（サブスクリプション）** モード（従来の **自分の API キー（BYOK）** と併存）を備えたデスクトップ版です。**Windows**（`Chashm.exe`）と **Android**（`Chashm-Android.apk`）向けビルドも提供します。
 
 > **サブスクリプションにはサーバーのデプロイが必要です。** 手順：[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md)。アプリに AI キーや支払い情報は含まれません。BYOK はサーバーなしで引き続き動作します。
 
@@ -119,8 +119,8 @@ cd chashm
 
 1. `overlay.py` を `~/.local/share/lens-eye/overlay.py` にコピー。
 2. ランチャーを `~/.local/bin/lens-eye` に配置。
-3. アイコンを `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg` に配置。
-4. デスクトップエントリ（**Settings** アクション付き）を `~/.local/share/applications/lens-eye.desktop` に配置。
+3. アイコンを `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg` に配置。
+4. デスクトップエントリ（**Settings** アクション付き）を `~/.local/share(desktop account panel)lications/lens-eye.desktop` に配置。
 5. Hyprland 設定にマーカー付き・冪等なブロックを追加：
    - Lua/Omarchy 設定：`~/.config/hypr/bindings.lua` と `~/.config/hypr/looknfeel.lua`
    - 従来の設定：`~/.config/hypr/hyprland.conf`
@@ -271,4 +271,4 @@ bash -n install.sh uninstall.sh bin/lens-eye
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm は独立したプロジェクトであり、Google Lens や GapGPT とは提携していません。「OpenAI 互換」とは一般的な `/chat/completions` 形式を使うという意味で、プロバイダーはあなたが選べます。
+Chashm は独立したプロジェクトであり、an AI screen lens や GapGPT とは提携していません。「OpenAI 互換」とは一般的な `/chat/completions` 形式を使うという意味で、プロバイダーはあなたが選べます。

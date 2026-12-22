@@ -20,7 +20,7 @@
 
 **화면의 무엇이든 가리키고, 무엇이든 물어보세요.**
 
-Chashm은 **Wayland의 Hyprland / Omarchy**를 위한 Google Lens 스타일의 로컬 우선 오버레이입니다. `SUPER + SHIFT + Z`를 누르고 영역을 드래그하거나(또는 전체 화면 캡처 / 클립보드 이미지 붙여넣기) 하면, 반투명 유리 패널에 스트리밍 답변이 나타납니다. **OpenAI 호환 비전 API라면 무엇이든** 사용할 수 있습니다(기본값 GapGPT). API 키는 사용자의 컴퓨터에만 저장됩니다.
+Chashm은 **Wayland의 Hyprland / Omarchy**를 위한 an AI screen lens 스타일의 로컬 우선 오버레이입니다. `SUPER + SHIFT + Z`를 누르고 영역을 드래그하거나(또는 전체 화면 캡처 / 클립보드 이미지 붙여넣기) 하면, 반투명 유리 패널에 스트리밍 답변이 나타납니다. **OpenAI 호환 비전 API라면 무엇이든** 사용할 수 있습니다(기본값 GapGPT). API 키는 사용자의 컴퓨터에만 저장됩니다.
 
 > 상태: **v2.0** — 계정, 구독, 관리자 승인 결제, 웹 패널/PWA, 데스크톱 계정 모드, Windows/Android 릴리스를 추가했습니다. 백엔드/프런트엔드/패키징 테스트, 오프스크린 Qt 테스트, 로컬 모의 서버로 검증했으며, 릴리스 준비 중에는 오버레이 실실행, 실제 API, 운영 서버를 사용하지 않았습니다.
 
@@ -34,7 +34,7 @@ Chashm은 **Wayland의 Hyprland / Omarchy**를 위한 Google Lens 스타일의 �
 
 ## 🆕 v2.0의 새로운 기능
 
-v2.0은 자체 호스팅 서버 기반 **Chashm 계정**을 추가합니다. 무료 / Plus / Pro 요금제(주간·월간 할당량), 관리자 승인을 거치는 카드 간 계좌이체와 영수증 업로드, 이중 언어 웹 패널(`/app`), 관리자 패널(`/admin`), PWA, 그리고 기존 **내 API 키(BYOK)**와 함께 쓰는 **Chashm 계정(구독)** 모드를 갖춘 데스크톱 앱을 제공합니다. **Windows**(`Chashm.exe`)와 **Android**(`Chashm-Android.apk`) 빌드도 있습니다.
+v2.0은 자체 호스팅 서버 기반 **Chashm 계정**을 추가합니다. 무료 / Plus / Pro 요금제(주간·월간 할당량), 관리자 승인을 거치는 카드 간 계좌이체와 영수증 업로드, 이중 언어 웹 패널(`(desktop account panel)`), 관리자 패널(`(desktop admin panel)`), PWA, 그리고 기존 **내 API 키(BYOK)**와 함께 쓰는 **Chashm 계정(구독)** 모드를 갖춘 데스크톱 앱을 제공합니다. **Windows**(`Chashm.exe`)와 **Android**(`Chashm-Android.apk`) 빌드도 있습니다.
 
 > **구독을 사용하려면 서버를 배포해야 합니다.** 안내: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). 앱에는 AI 키나 결제 정보가 포함되지 않으며, BYOK는 서버 없이도 계속 동작합니다.
 
@@ -119,8 +119,8 @@ cd chashm
 
 1. `overlay.py`를 `~/.local/share/lens-eye/overlay.py`에 복사.
 2. 런처를 `~/.local/bin/lens-eye`에 설치.
-3. 아이콘을 `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg`에 설치.
-4. 데스크톱 항목(**Settings** 동작 포함)을 `~/.local/share/applications/lens-eye.desktop`에 설치.
+3. 아이콘을 `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg`에 설치.
+4. 데스크톱 항목(**Settings** 동작 포함)을 `~/.local/share(desktop account panel)lications/lens-eye.desktop`에 설치.
 5. Hyprland 설정에 표시가 있는 멱등 블록 추가:
    - Lua/Omarchy: `~/.config/hypr/bindings.lua`, `~/.config/hypr/looknfeel.lua`
    - 클래식: `~/.config/hypr/hyprland.conf`
@@ -271,4 +271,4 @@ bash -n install.sh uninstall.sh bin/lens-eye
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm은 독립 프로젝트이며 Google Lens 또는 GapGPT와 관련이 없습니다. «OpenAI 호환»은 일반적인 `/chat/completions` 형식을 사용한다는 뜻이며, 프로바이더는 사용자가 선택합니다.
+Chashm은 독립 프로젝트이며 an AI screen lens 또는 GapGPT와 관련이 없습니다. «OpenAI 호환»은 일반적인 `/chat/completions` 형식을 사용한다는 뜻이며, 프로바이더는 사용자가 선택합니다.

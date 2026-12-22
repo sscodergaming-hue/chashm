@@ -20,7 +20,7 @@
 
 **Visez n'importe quoi sur votre écran. Demandez ce que vous voulez.**
 
-Chashm est une surcouche locale de type Google Lens pour **Hyprland / Omarchy sur Wayland**. Appuyez sur `SUPER + SHIFT + Z`, sélectionnez une zone (ou prenez tout l'écran / collez une image), et une réponse en streaming apparaît dans un panneau en verre dépoli — via **n'importe quelle API de vision compatible OpenAI** (GapGPT par défaut). Votre clé API reste sur votre machine.
+Chashm est une surcouche locale de type an AI screen lens pour **Hyprland / Omarchy sur Wayland**. Appuyez sur `SUPER + SHIFT + Z`, sélectionnez une zone (ou prenez tout l'écran / collez une image), et une réponse en streaming apparaît dans un panneau en verre dépoli — via **n'importe quelle API de vision compatible OpenAI** (GapGPT par défaut). Votre clé API reste sur votre machine.
 
 > État : **v2.0** — comptes, abonnements, paiements approuvés par l'administrateur, panneau web/PWA, mode compte sur ordinateur et versions Windows et Android. Vérifié par des tests backend/frontend/packaging, des tests Qt offscreen et des serveurs factices locaux ; ni la surcouche en direct, ni une API réelle, ni un serveur de production n'ont été lancés lors de la préparation.
 
@@ -34,7 +34,7 @@ Chashm est une surcouche locale de type Google Lens pour **Hyprland / Omarchy su
 
 ## 🆕 Nouveautés de la version 2.0
 
-La version 2.0 ajoute des **comptes Chashm** sur un serveur auto-hébergé : formules Free / Plus / Pro avec quotas hebdomadaires ou mensuels, paiement par virement de carte à carte approuvé par l'administrateur avec envoi du reçu, panneau web bilingue (`/app`), panneau d'administration (`/admin`), PWA, et bureau avec le mode **Compte Chashm (abonnement)** en plus de **Ma propre clé API (BYOK)**. Des versions **Windows** (`Chashm.exe`) et **Android** (`Chashm-Android.apk`) sont également disponibles.
+La version 2.0 ajoute des **comptes Chashm** sur un serveur auto-hébergé : formules Free / Plus / Pro avec quotas hebdomadaires ou mensuels, paiement par virement de carte à carte approuvé par l'administrateur avec envoi du reçu, panneau web bilingue (`(desktop account panel)`), panneau d'administration (`(desktop admin panel)`), PWA, et bureau avec le mode **Compte Chashm (abonnement)** en plus de **Ma propre clé API (BYOK)**. Des versions **Windows** (`Chashm.exe`) et **Android** (`Chashm-Android.apk`) sont également disponibles.
 
 > **Les abonnements nécessitent un serveur déployé.** Guide : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Aucune application n'embarque de clé IA ni de données de paiement ; le mode BYOK fonctionne toujours sans serveur.
 
@@ -119,8 +119,8 @@ C'est tout. L'installateur s'exécute avec votre utilisateur (sans root) et :
 
 1. Copie `overlay.py` dans `~/.local/share/lens-eye/overlay.py`.
 2. Installe le lanceur dans `~/.local/bin/lens-eye`.
-3. Installe l'icône dans `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg`.
-4. Installe l'entrée de bureau (avec l'action **Settings**) dans `~/.local/share/applications/lens-eye.desktop`.
+3. Installe l'icône dans `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg`.
+4. Installe l'entrée de bureau (avec l'action **Settings**) dans `~/.local/share(desktop account panel)lications/lens-eye.desktop`.
 5. Ajoute un bloc balisé et idempotent à votre configuration Hyprland :
    - Configuration Lua/Omarchy : `~/.config/hypr/bindings.lua` et `~/.config/hypr/looknfeel.lua`
    - Configuration classique : `~/.config/hypr/hyprland.conf`
@@ -271,4 +271,4 @@ Le désinstalleur ne retire que les blocs balisés qu'il a ajoutés, recharge Hy
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm est un projet indépendant, sans affiliation avec Google Lens ni GapGPT. « Compatible OpenAI » signifie qu'il utilise le format courant `/chat/completions` ; vous choisissez votre fournisseur.
+Chashm est un projet indépendant, sans affiliation avec an AI screen lens ni GapGPT. « Compatible OpenAI » signifie qu'il utilise le format courant `/chat/completions` ; vous choisissez votre fournisseur.

@@ -20,7 +20,7 @@
 
 **Ekranındaki herhangi bir şeyi işaret et. Ne istersen sor.**
 
-Chashm, **Wayland üzerinde Hyprland / Omarchy** için Google Lens tarzı, yerel öncelikli bir kaplamadır. `SUPER + SHIFT + Z` tuşlarına bas, bir bölge seç (ya da tüm ekranı al / panodaki görseli yapıştır); yanıt buzlu cam panelde kelime kelime görünür — **OpenAI uyumlu herhangi bir görüntü API'si** ile (varsayılan GapGPT). API anahtarın yalnızca bilgisayarında kalır.
+Chashm, **Wayland üzerinde Hyprland / Omarchy** için an AI screen lens tarzı, yerel öncelikli bir kaplamadır. `SUPER + SHIFT + Z` tuşlarına bas, bir bölge seç (ya da tüm ekranı al / panodaki görseli yapıştır); yanıt buzlu cam panelde kelime kelime görünür — **OpenAI uyumlu herhangi bir görüntü API'si** ile (varsayılan GapGPT). API anahtarın yalnızca bilgisayarında kalır.
 
 > Durum: **v2.0** — hesaplar, abonelikler, yönetici onaylı ödemeler, web paneli/PWA, masaüstünde hesap modu ve Windows/Android sürümleri. Backend/frontend/paketleme testleri, offscreen Qt testleri ve yerel sahte sunucularla doğrulandı; sürüm hazırlanırken kaplama canlı olarak, gerçek bir API veya üretim sunucusu çalıştırılmadı.
 
@@ -34,7 +34,7 @@ Chashm, **Wayland üzerinde Hyprland / Omarchy** için Google Lens tarzı, yerel
 
 ## 🆕 2.0'da yenilikler
 
-Sürüm 2.0, kendi barındırdığınız sunucuda **Chashm hesapları** ekler: haftalık veya aylık kotalı Free / Plus / Pro planları, yönetici onaylı karttan karta ödeme ve fiş yükleme, iki dilli web paneli (`/app`), yönetim paneli (`/admin`), PWA ve masaüstünde **Kendi API anahtarım (BYOK)** yanında **Chashm hesabı (abonelik)** modu. Ayrıca **Windows** (`Chashm.exe`) ve **Android** (`Chashm-Android.apk`) sürümleri de var.
+Sürüm 2.0, kendi barındırdığınız sunucuda **Chashm hesapları** ekler: haftalık veya aylık kotalı Free / Plus / Pro planları, yönetici onaylı karttan karta ödeme ve fiş yükleme, iki dilli web paneli (`(desktop account panel)`), yönetim paneli (`(desktop admin panel)`), PWA ve masaüstünde **Kendi API anahtarım (BYOK)** yanında **Chashm hesabı (abonelik)** modu. Ayrıca **Windows** (`Chashm.exe`) ve **Android** (`Chashm-Android.apk`) sürümleri de var.
 
 > **Abonelikler için dağıtılmış bir sunucu gerekir.** Kılavuz: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Hiçbir uygulama yapay zekâ anahtarı veya ödeme bilgisi içermez; BYOK sunucusuz çalışmaya devam eder.
 
@@ -119,8 +119,8 @@ Hepsi bu. Kurulum betiği kullanıcı olarak çalışır (root gerekmez) ve şun
 
 1. `overlay.py` dosyasını `~/.local/share/lens-eye/overlay.py` konumuna kopyalar.
 2. Başlatıcıyı `~/.local/bin/lens-eye` konumuna kurar.
-3. Simgeyi `~/.local/share/icons/hicolor/scalable/apps/lens-eye.svg` konumuna kurar.
-4. Masaüstü girdisini (**Settings** eylemiyle) `~/.local/share/applications/lens-eye.desktop` konumuna kurar.
+3. Simgeyi `~/.local/share/icons/hicolor/scalable(desktop account panel)s/lens-eye.svg` konumuna kurar.
+4. Masaüstü girdisini (**Settings** eylemiyle) `~/.local/share(desktop account panel)lications/lens-eye.desktop` konumuna kurar.
 5. Hyprland yapılandırmasına işaretli ve tekrarlanabilir bir blok ekler:
    - Lua/Omarchy: `~/.config/hypr/bindings.lua` ve `~/.config/hypr/looknfeel.lua`
    - Klasik: `~/.config/hypr/hyprland.conf`
@@ -271,4 +271,4 @@ Kaldırıcı yalnızca kendi eklediği işaretli blokları siler, gerekirse Hypr
 
 [MIT](LICENSE) © 2026 sscodergaming-hue
 
-Chashm bağımsız bir projedir; Google Lens veya GapGPT ile bağlantılı değildir. «OpenAI uyumlu», yaygın `/chat/completions` biçimini kullanmak anlamına gelir; sağlayıcıyı sen seçersin.
+Chashm bağımsız bir projedir; an AI screen lens veya GapGPT ile bağlantılı değildir. «OpenAI uyumlu», yaygın `/chat/completions` biçimini kullanmak anlamına gelir; sağlayıcıyı sen seçersin.

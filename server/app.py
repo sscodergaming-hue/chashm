@@ -71,7 +71,7 @@ def fail(status: int, code: str, message: str, **extra: Any) -> None:
 # ---------------------------------------------------------------------------
 def create_app(config: dict[str, Any] | None = None) -> Flask:
     base_dir = Path(__file__).resolve().parent
-    app = Flask(__name__, static_folder=None)
+    app = Flask(__name__, static_folder=str(base_dir / "static"), static_url_path="/static")
     data_dir = Path(os.environ.get("CHASHM_DATA_DIR") or (base_dir / "data"))
     cfg = {
         "DB_PATH": os.environ.get("CHASHM_DB") or str(data_dir / "chashm.db"),
@@ -294,7 +294,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.errorhandler(404)
     def _not_found(_err):
-        return jsonify({"error": "Not found.", "code": "not_found"}), 404
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Not found.", "code": "not_found"}), 404
+        return _serve_page("index.html", 404)
 
     @app.errorhandler(405)
     def _method_not_allowed(_err):
@@ -337,12 +339,47 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         return resp
 
     # ======================================================================
-    # public (API-only server; desktop app is the client)
+    # public + static (web panel for Android/WebView + API)
     # ======================================================================
+    static_dir = base_dir / "static"
+
+    def _serve_page(name: str, status: int = 200):
+        resp = send_from_directory(static_dir, name, mimetype="text/html")
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.status_code = status
+        return resp
 
     @app.get("/")
-    def index():
-        return jsonify({"service": "chashm", "version": "2.1.0", "api": True})
+    def page_index():
+        return _serve_page("index.html")
+
+    @app.get("/app")
+    def page_app():
+        return _serve_page("app.html")
+
+    @app.get("/admin")
+    def page_admin():
+        return _serve_page("admin.html")
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        resp = send_from_directory(static_dir, "manifest.webmanifest", mimetype="application/manifest+json")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.get("/sw.js")
+    def service_worker():
+        resp = send_from_directory(static_dir, "sw.js", mimetype="text/javascript")
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Service-Worker-Allowed"] = "/"
+        return resp
+
+    @app.get("/favicon.ico")
+    def favicon():
+        icon = static_dir / "icons" / "favicon.ico"
+        if icon.exists():
+            return send_from_directory(icon.parent, icon.name, mimetype="image/x-icon")
+        return redirect("/static/icons/icon-192.png")
 
     @app.get("/api/health")
     def health():

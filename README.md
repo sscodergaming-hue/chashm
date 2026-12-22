@@ -268,11 +268,11 @@ Settings are stored in `~/.config/lens-eye/config.json` (`%USERPROFILE%\.config\
 
 ```json
 {
-  "mode": "byok",
+  "mode": "service",
   "baseUrl": "https://api.gapgpt.ir/v1",
-  "apiKey": "sk-your-api-key-here",
+  "apiKey": "",
   "model": "gpt-4o-mini",
-  "serverUrl": "",
+  "serverUrl": "http://185.94.180.182:8787",
   "token": "",
   "account": {
     "username": "",

@@ -1,0 +1,27 @@
+{
+  "name": "چشم | Chashm — Intelligent Vision Assistant",
+  "short_name": "چشم",
+  "description": "دستیار بینایی هوشمند برای خواندن، ترجمه و تحلیل تصاویر صفحه — روی لینوکس، ویندوز، اندروید و وب.",
+  "lang": "fa",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#050907",
+  "theme_color": "#050907",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "داشبورد", "short_name": "داشبورد", "url": "/app#dashboard", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "چشم من", "short_name": "چشم من", "url": "/app#lens", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "پرداخت‌ها", "short_name": "پرداخت‌ها", "url": "/app#payments", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

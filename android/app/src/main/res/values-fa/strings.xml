@@ -18,4 +18,7 @@
     <string name="pick_image">انتخاب تصویر رسید</string>
     <string name="pick_image_missing">هیچ برنامه‌ای برای انتخاب فایل روی این دستگاه نیست.</string>
     <string name="no_app_for_link">برنامه‌ای برای باز کردن این پیوند وجود ندارد.</string>
+
+    <string name="accessibility_service_desc">دکمه ثبت صفحه چشم</string>
+    <string name="enable_capture">فعال‌سازی دکمه اسکرین‌شات</string>
 </resources>

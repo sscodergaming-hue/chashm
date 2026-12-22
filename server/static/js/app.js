@@ -732,6 +732,17 @@
     renderLens();
   }
 
+  async function addLensDataUrl(dataUrl, name) {
+    if (!dataUrl) return;
+    if (lens.attachments.length >= 2) lens.attachments.shift();
+    lens.attachments.push({ dataUrl, name: name || "capture.png", mime: "image/png" });
+    renderAttachments();
+    showPage('lens');
+    renderLens();
+    toast(document.documentElement.lang==='fa' ? 'اسکرین‌شات آماده شد' : 'Screenshot ready', 'ok');
+  }
+  window.chashmHandleCapture = addLensDataUrl;
+
   function buildApiMessages() {
     const langSel = document.getElementById("lensLang");
     const langCode = langSel ? langSel.value : "auto";
@@ -1504,11 +1515,20 @@
     if (profileForm) profileForm.addEventListener("submit", saveProfile);
     const newTicketBtn = document.getElementById("newTicketBtn");
     if (newTicketBtn) newTicketBtn.addEventListener("click", openNewTicketModal);
+    const capBtn = document.getElementById("enableAndroidCaptureBtn");
+    if (capBtn) capBtn.addEventListener("click", () => {
+      if (window.ChashmAndroid && window.ChashmAndroid.enableCaptureButton) { window.ChashmAndroid.enableCaptureButton(); }
+      else { alert('این قابلیت داخل اپ اندروید چشم فعال است.'); }
+    });
     const logoutAllBtn = document.getElementById("logoutAllBtn");
     if (logoutAllBtn) logoutAllBtn.addEventListener("click", logoutAll);
     document.getElementById("paymentsRefresh").addEventListener("click", () => { loadPayments(); toast(t("common.loading"), "ok"); });
     bindLens();
     renderQuotaWidgets();
+    try {
+      const pending = localStorage.getItem('chashm_pending_capture');
+      if (pending) { localStorage.removeItem('chashm_pending_capture'); addLensDataUrl(pending, 'capture.png'); }
+    } catch(e) {}
 
     let me;
     try {

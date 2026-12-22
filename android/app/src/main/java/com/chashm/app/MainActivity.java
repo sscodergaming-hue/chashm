@@ -21,6 +21,10 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import android.provider.Settings;
+import android.util.Base64;
+import java.io.File;
+import java.io.FileInputStream;
 
 /**
  * Chashm for Android — a thin, dependency-free WebView shell around a
@@ -56,6 +60,50 @@ public class MainActivity extends Activity {
         } else {
             loadServer(saved);
         }
+        handleCaptureIntent(getIntent());
+        maybeStartOverlay();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleCaptureIntent(intent);
+    }
+
+    private void maybeStartOverlay() {
+        try {
+            if (Settings.canDrawOverlays(this)) {
+                startService(new Intent(this, OverlayCaptureService.class));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public void requestOverlayAndCaptureSetup() {
+        if (!Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } else {
+            maybeStartOverlay();
+            Toast.makeText(this, "Capture button enabled", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void handleCaptureIntent(Intent intent) {
+        if (intent == null) return;
+        String path = intent.getStringExtra("captured_image_path");
+        if (path == null || path.isEmpty()) return;
+        intent.removeExtra("captured_image_path");
+        try {
+            File f = new File(path);
+            FileInputStream fis = new FileInputStream(f);
+            byte[] bytes = new byte[(int) f.length()];
+            int read = fis.read(bytes);
+            fis.close();
+            String b64 = Base64.encodeToString(bytes, 0, read, Base64.NO_WRAP);
+            String js = "(function(){window.__chashmPendingCapture='data:image/png;base64," + b64 + "'; if(window.chashmHandleCapture) window.chashmHandleCapture(window.__chashmPendingCapture); else { try{ localStorage.setItem('chashm_pending_capture', window.__chashmPendingCapture);}catch(e){} if(location.pathname!=='/app'){ location.href='/app#lens'; } } })();";
+            if (webView != null) webView.evaluateJavascript(js, null);
+        } catch (Exception ignored) {}
     }
 
     private void configureWebView() {
@@ -158,6 +206,13 @@ public class MainActivity extends Activity {
                 openExternal(Uri.parse(url));
             }
         });
+
+        webView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void enableCaptureButton() {
+                runOnUiThread(() -> requestOverlayAndCaptureSetup());
+            }
+        }, "ChashmAndroid");
     }
 
     private boolean handleUrl(Uri uri) {

@@ -18,4 +18,7 @@
     <string name="pick_image">Choose receipt image</string>
     <string name="pick_image_missing">No file picker is available on this device.</string>
     <string name="no_app_for_link">No app can open this link.</string>
+
+    <string name="accessibility_service_desc">Chashm screen capture button</string>
+    <string name="enable_capture">Enable capture button</string>
 </resources>

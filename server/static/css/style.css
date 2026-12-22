@@ -4,33 +4,33 @@
    ========================================================================== */
 :root {
   color-scheme: dark;
-  --bg: #050907;
-  --bg-soft: #0a110d;
-  --surface: rgba(17, 27, 21, .74);
-  --surface-solid: #0f1813;
-  --surface-2: rgba(255, 255, 255, .04);
-  --surface-3: rgba(255, 255, 255, .07);
-  --border: rgba(125, 240, 184, .14);
-  --border-strong: rgba(125, 240, 184, .34);
-  --text: #eaf5ee;
-  --text-soft: #c3d5c9;
-  --muted: #8fa598;
-  --brand: #32d583;
-  --brand-2: #7df0b8;
-  --brand-3: #0d4d32;
-  --brand-ink: #03130b;
+  --bg: #020409;
+  --bg-soft: #070d16;
+  --surface: rgba(8, 16, 28, .78);
+  --surface-solid: #0a1220;
+  --surface-2: rgba(90, 160, 255, .05);
+  --surface-3: rgba(90, 160, 255, .09);
+  --border: rgba(80, 180, 255, .16);
+  --border-strong: rgba(80, 220, 170, .42);
+  --text: #e6f3ff;
+  --text-soft: #b8d0e6;
+  --muted: #7f97ad;
+  --brand: #2de38a;
+  --brand-2: #67f0ff;
+  --brand-3: #0a2440;
+  --brand-ink: #001018;
   --danger: #ff7070;
   --danger-bg: rgba(255, 112, 112, .12);
   --warn: #f6bd4a;
   --warn-bg: rgba(246, 189, 74, .12);
   --info: #6cb8ff;
   --info-bg: rgba(108, 184, 255, .12);
-  --ok-bg: rgba(50, 213, 131, .12);
+  --ok-bg: rgba(45, 227, 138, .12);
   --radius-lg: 22px;
   --radius: 16px;
   --radius-sm: 11px;
-  --shadow: 0 24px 70px rgba(0, 0, 0, .5);
-  --shadow-sm: 0 8px 26px rgba(0, 0, 0, .3);
+  --shadow: 0 24px 70px rgba(0, 0, 0, .65);
+  --shadow-sm: 0 8px 26px rgba(0, 0, 0, .4);
   --font: "Vazirmatn", "Noto Sans Arabic UI", "Noto Sans Arabic", "IRANSansX", "Segoe UI", Tahoma, system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
   --sidebar-w: 248px;
@@ -54,10 +54,10 @@ body::before {
   inset: 0;
   z-index: -2;
   background:
-    radial-gradient(900px 520px at 85% -10%, rgba(50, 213, 131, .18), transparent 60%),
-    radial-gradient(760px 480px at 8% 8%, rgba(35, 120, 190, .12), transparent 62%),
-    radial-gradient(900px 700px at 50% 115%, rgba(13, 77, 50, .4), transparent 65%),
-    var(--bg);
+    radial-gradient(900px 520px at 80% -10%, rgba(45, 227, 138, .12), transparent 60%),
+    radial-gradient(760px 520px at 10% 10%, rgba(40, 120, 255, .16), transparent 62%),
+    radial-gradient(900px 700px at 50% 115%, rgba(8, 30, 60, .75), transparent 65%),
+    linear-gradient(180deg, #020409 0%, #050b14 45%, #020409 100%);
 }
 body::after {
   content: "";
@@ -65,10 +65,12 @@ body::after {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: .05;
-  background-image: radial-gradient(rgba(255, 255, 255, .7) .6px, transparent .6px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .8), transparent 70%);
+  opacity: .07;
+  background-image:
+    linear-gradient(rgba(103,240,255,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103,240,255,.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .85), transparent 75%);
 }
 ::selection { background: rgba(50, 213, 131, .35); color: #fff; }
 a { color: var(--brand-2); text-decoration: none; }
@@ -657,3 +659,9 @@ p { margin: 0 0 1rem; }
 .code-block { font-family: var(--mono); direction: ltr; text-align: left; background: #050b08; border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; overflow-x: auto; font-size: .82rem; line-height: 1.8; white-space: pre; margin: .5rem 0; }
 @media print { .sidebar, .topbar, .bottom-nav { display: none !important; } .main { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
+
+/* ===== Hacker mask mosaic ===== */
+.mask-mosaic-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:520px;padding:10px}
+.mask-mosaic-canvas{width:min(100%,520px);height:auto;max-height:70vh;display:block;filter:drop-shadow(0 0 24px rgba(103,240,255,.18)) drop-shadow(0 0 60px rgba(45,227,138,.12));border-radius:18px}
+.mask-mosaic-caption{margin-top:10px;font-family:var(--mono);font-size:.78rem;letter-spacing:.28em;color:#7fd7ff;opacity:.8;text-transform:uppercase;text-align:center}
+@media (max-width: 700px){.mask-mosaic-wrap{min-height:360px}.mask-mosaic-caption{font-size:.68rem;letter-spacing:.18em}}

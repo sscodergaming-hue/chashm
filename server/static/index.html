@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#050907">
+  <meta name="theme-color" content="#020409">
   <title>چشم | دانلود کلاینت</title>
   <meta name="description" content="دانلود کلاینت چشم برای اندروید، ویندوز و لینوکس. برنامه داخل خود کلاینت اجرا می‌شود.">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -49,25 +49,9 @@
         <div class="hero-visual" aria-hidden="true">
           <div class="orb orb-1"></div>
           <div class="orb orb-2"></div>
-          <div class="demo-stack">
-            <div class="demo-shot">
-              <div class="demo-bar">
-                <span class="demo-dot"></span><span class="demo-dot"></span><span class="demo-dot"></span>
-                <span class="demo-title" data-i18n="demo.title">پنجرهٔ چشم</span>
-              </div>
-              <div class="demo-screen">
-                <div class="demo-sel"><span data-icon="scan"></span> <span data-i18n="demo.selected">ناحیهٔ انتخابی: رسید پرداخت — تحلیل کن</span></div>
-                <div class="demo-answer">
-                  <div class="demo-line w-80"></div>
-                  <div class="demo-line w-60"></div>
-                  <div class="demo-line w-70"></div>
-                  <div class="demo-line w-45"></div>
-                  <div class="demo-line w-60"></div>
-                </div>
-              </div>
-            </div>
-            <span class="demo-chip c1"><span data-icon="zap"></span><span data-i18n="demo.chip1">پاسخ در ۲ ثانیه</span></span>
-            <span class="demo-chip c2"><span data-icon="globe"></span><span data-i18n="demo.chip2">۴۲ زبان</span></span>
+          <div class="mask-mosaic-wrap">
+            <canvas id="maskMosaic" width="520" height="620" class="mask-mosaic-canvas"></canvas>
+            <div class="mask-mosaic-caption"><span class="grad">CHASHM</span> // SEE THE SIGNAL</div>
           </div>
         </div>
       </div>
@@ -241,5 +225,6 @@
 
   <script src="/static/js/common.js"></script>
   <script src="/static/js/landing.js"></script>
+  <script src="/static/js/mask-mosaic.js"></script>
 </body>
 </html>

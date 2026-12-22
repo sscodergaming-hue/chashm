@@ -41,6 +41,7 @@ CONFIG_PATH = Path.home() / ".config" / "lens-eye" / "config.json"
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 PID_PATH = RUNTIME_DIR / "lens-eye-overlay.pid"
 DEFAULT_BASE_URL = "https://api.gapgpt.ir/v1"
+DEFAULT_SERVER_URL = "http://185.94.180.182:8787"
 
 # --------------------------------------------------------------------------
 # languages (UI + answer)
@@ -1670,8 +1671,8 @@ def load_config() -> dict:
     data.setdefault("apiKey", "")
     data.setdefault("uiLang", "fa")
     data.setdefault("answerLang", "auto")
-    data.setdefault("mode", "byok")
-    data.setdefault("serverUrl", "")
+    data.setdefault("mode", "service")
+    data.setdefault("serverUrl", DEFAULT_SERVER_URL)
     data.setdefault("token", "")
     data.setdefault("account", {})
     if not isinstance(data.get("baseUrl"), str) or not data["baseUrl"].strip():
@@ -1685,10 +1686,12 @@ def load_config() -> dict:
     if data.get("mode") not in ("byok", "service"):
         data["mode"] = "byok"
     if not isinstance(data.get("serverUrl"), str):
-        data["serverUrl"] = ""
+        data["serverUrl"] = DEFAULT_SERVER_URL
     data["serverUrl"] = data["serverUrl"].strip().rstrip("/")
+    if not data["serverUrl"]:
+        data["serverUrl"] = DEFAULT_SERVER_URL
     if data["serverUrl"] and not valid_base_url(data["serverUrl"]):
-        data["serverUrl"] = ""
+        data["serverUrl"] = DEFAULT_SERVER_URL
         if data.get("mode") == "service":
             data["token"] = ""
     acct = data.get("account")

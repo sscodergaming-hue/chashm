@@ -117,6 +117,11 @@ jobs:
           java-version: "17"
 
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default "tools" package was removed from the SDK
+          # repository; install platform-tools and the build platform below.
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
       - name: Install Android SDK packages
         run: |

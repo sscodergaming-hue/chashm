@@ -176,6 +176,17 @@
                 <label for="setSiteName" data-i18n="admin.siteName">نام سایت</label>
                 <input class="input" id="setSiteName" maxlength="80">
               </div>
+              <div class="hr"></div>
+              <div class="card-title" style="margin-bottom:.2rem"><span data-icon="download"></span><span>آپدیت اپ / App Update</span></div>
+              <div class="form-grid">
+                <div class="field"><label for="setLatestVersion">آخرین نسخه (latest_version)</label><input class="input ltr" id="setLatestVersion" maxlength="40" placeholder="2.2.0"></div>
+                <div class="field"><label for="setLatestVersionUrl">لینک دانلود (url)</label><input class="input ltr" id="setLatestVersionUrl" maxlength="500" placeholder="https://..."></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label for="setLatestVersionMsgFa">پیام آپدیت (فارسی)</label><input class="input" id="setLatestVersionMsgFa" maxlength="500"></div>
+                <div class="field"><label for="setLatestVersionMsgEn">Update message (EN)</label><input class="input ltr" id="setLatestVersionMsgEn" maxlength="500"></div>
+              </div>
+              <label class="row" style="gap:.5rem;align-items:center"><input type="checkbox" id="setLatestVersionForce"> <span>اجباری کردن آپدیت (force)</span></label>
               <div class="row"><button type="submit" class="btn btn-primary" id="paymentSettingsSave"><span data-icon="save"></span><span data-i18n="admin.savePayment">ذخیرهٔ اطلاعات پرداخت</span></button></div>
             </form>
 

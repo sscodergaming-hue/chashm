@@ -404,6 +404,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     def health():
         return jsonify({"status": "ok", "service": "chashm", "version": "2.1.0"})
 
+    @app.get("/api/app-update")
+    def app_update():
+        conn = db()
+        s = core.get_settings(conn)
+        return jsonify({
+            "latest_version": (s.get("latest_version") or "").strip(),
+            "url": (s.get("latest_version_url") or "").strip(),
+            "message_fa": (s.get("latest_version_message_fa") or "").strip(),
+            "message_en": (s.get("latest_version_message_en") or "").strip(),
+            "force": str(s.get("latest_version_force", "0")) == "1",
+        })
+
     @app.get("/api/plans")
     def plans_public():
         conn = db()
@@ -1896,6 +1908,11 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         text_field("upstream_model_free", 120)
         text_field("upstream_model_plus", 120)
         text_field("upstream_model_pro", 120)
+        text_field("latest_version", 40)
+        text_field("latest_version_url", 500)
+        text_field("latest_version_message_fa", 500)
+        text_field("latest_version_message_en", 500)
+        bool_field("latest_version_force")
 
         def int_field(key: str, low: int, high: int) -> None:
             if key not in data:

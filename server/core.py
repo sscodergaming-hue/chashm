@@ -115,6 +115,11 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "history_free": "6",
     "history_plus": "12",
     "history_pro": "24",
+    "latest_version": "",
+    "latest_version_url": "",
+    "latest_version_message_fa": "",
+    "latest_version_message_en": "",
+    "latest_version_force": "0",
 }
 PUBLIC_PAYMENT_KEYS = (
     "card_number", "card_holder", "bank_name", "payment_note_fa",

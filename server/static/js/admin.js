@@ -732,6 +732,11 @@
     set("setHistoryFree", s.history_free || "6");
     set("setHistoryPlus", s.history_plus || "12");
     set("setHistoryPro", s.history_pro || "24");
+    set("setLatestVersion", s.latest_version || "");
+    set("setLatestVersionUrl", s.latest_version_url || "");
+    set("setLatestVersionMsgFa", s.latest_version_message_fa || "");
+    set("setLatestVersionMsgEn", s.latest_version_message_en || "");
+    const force = document.getElementById("setLatestVersionForce"); if (force) force.checked = !!s.latest_version_force;
     const keyEl = document.getElementById("setUpstreamKey");
     if (keyEl) keyEl.value = "";
     const clearEl = document.getElementById("clearUpstreamKey");
@@ -798,6 +803,11 @@
         payment_note_fa: document.getElementById("setNoteFa").value.trim(),
         payment_note_en: document.getElementById("setNoteEn").value.trim(),
         site_name: document.getElementById("setSiteName").value.trim(),
+        latest_version: (document.getElementById("setLatestVersion")||{}).value ? document.getElementById("setLatestVersion").value.trim() : "",
+        latest_version_url: (document.getElementById("setLatestVersionUrl")||{}).value ? document.getElementById("setLatestVersionUrl").value.trim() : "",
+        latest_version_message_fa: (document.getElementById("setLatestVersionMsgFa")||{}).value ? document.getElementById("setLatestVersionMsgFa").value.trim() : "",
+        latest_version_message_en: (document.getElementById("setLatestVersionMsgEn")||{}).value ? document.getElementById("setLatestVersionMsgEn").value.trim() : "",
+        latest_version_force: !!(document.getElementById("setLatestVersionForce")||{}).checked,
       };
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span><span>${esc(t("common.loading"))}</span>`;

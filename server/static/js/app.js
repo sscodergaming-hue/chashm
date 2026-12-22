@@ -1406,6 +1406,29 @@
     return m;
   }
 
+  async function checkAppUpdate() {
+    try {
+      const r = await fetch('/api/app-update', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const v = (d.latest_version || '').trim();
+      if (!v) return;
+      const dismissed = localStorage.getItem('chashm_dismissed_version') || '';
+      if (dismissed === v && !d.force) return;
+      const msg = (document.documentElement.lang === 'fa' ? (d.message_fa || d.message_en) : (d.message_en || d.message_fa)) || ('Update available: ' + v);
+      const bar = document.createElement('div');
+      bar.className = 'alert alert-info';
+      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;display:flex;gap:.75rem;align-items:center;justify-content:space-between;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+      bar.innerHTML = `<div><strong>Update ${esc(v)}</strong><div class="small">${esc(msg)}</div></div>`;
+      const actions = document.createElement('div');
+      actions.style.display='flex'; actions.style.gap='.5rem';
+      if (d.url) { const a=document.createElement('a'); a.className='btn btn-sm btn-primary'; a.href=d.url; a.target='_blank'; a.rel='noopener'; a.textContent='Download'; actions.appendChild(a); }
+      const x=document.createElement('button'); x.className='btn btn-sm'; x.textContent='Later'; x.onclick=()=>{ localStorage.setItem('chashm_dismissed_version', v); bar.remove(); }; actions.appendChild(x);
+      bar.appendChild(actions);
+      document.body.appendChild(bar);
+    } catch (e) { /* ignore */ }
+  }
+
   async function bootAfterAuth() {
     let me;
     try { me = await api("/api/me", { redirectOn401: false }); } catch (e) { showAuthModal("login"); return; }
@@ -1488,6 +1511,7 @@
     renderChrome();
     renderQuotaWidgets();
     initLensLang();
+    checkAppUpdate();
 
     const hash = (location.hash || "").replace("#", "");
     const initial = PAGE_META[hash] && hash !== "plans" ? hash : "dashboard";

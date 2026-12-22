@@ -3222,27 +3222,45 @@ class AccountDialog(QDialog):
         self.setWindowTitle("Chashm Account Panel")
         self.setMinimumSize(900, 640)
         self.setStyleSheet("""
-            QDialog { background: #08110d; color: #d6f5e3; }
-            QLabel { color: #d6f5e3; }
-            QLineEdit, QTextEdit, QComboBox, QSpinBox { background: #0f1a15; border: 1px solid #2a4a3a; border-radius: 8px; color: #d6f5e3; padding: 6px; }
-            QPushButton { background: #163126; border: 1px solid #2e6a4f; border-radius: 8px; color: #d6f5e3; padding: 7px 12px; }
-            QPushButton:hover { border-color: #32d583; }
-            QPushButton#primary { background: #1f6a49; border-color: #32d583; }
-            QTabWidget::pane { border: 1px solid #234033; border-radius: 8px; }
-            QTabBar::tab { background: #0f1a15; color: #b7d8c8; padding: 8px 14px; border-top-left-radius: 8px; border-top-right-radius: 8px; }
-            QTabBar::tab:selected { background: #163126; color: #eafff3; }
-            QTableWidget { background: #0b1511; border: 1px solid #234033; gridline-color: #234033; color: #d6f5e3; }
-            QHeaderView::section { background: #10231a; color: #d6f5e3; border: 1px solid #234033; padding: 6px; }
-            QGroupBox { border: 1px solid #234033; border-radius: 8px; margin-top: 10px; padding-top: 10px; color: #d6f5e3; }
-            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+            QDialog { background: #0b1411; color: #e7f3ec; }
+            QLabel { color: #e7f3ec; font-size: 13px; }
+            QLineEdit, QTextEdit, QComboBox, QSpinBox {
+                background: #121d18; border: 1px solid #29453a; border-radius: 10px;
+                color: #e7f3ec; padding: 8px 10px; selection-background-color: #2f7a57;
+            }
+            QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: #45c98a; }
+            QPushButton {
+                background: #16261f; border: 1px solid #2f5a46; border-radius: 10px;
+                color: #e7f3ec; padding: 8px 14px; min-height: 18px;
+            }
+            QPushButton:hover { background: #1b3329; border-color: #45c98a; }
+            QPushButton#primary { background: #2f8a61; border-color: #45c98a; color: #ffffff; font-weight: 600; }
+            QPushButton#primary:hover { background: #36a06f; }
+            QTabWidget::pane { border: 1px solid #223a31; border-radius: 14px; background: #0f1915; top: -1px; }
+            QTabBar::tab {
+                background: #121d18; color: #a9c7ba; padding: 10px 16px; margin-right: 4px;
+                border-top-left-radius: 10px; border-top-right-radius: 10px; border: 1px solid #223a31; border-bottom: none;
+            }
+            QTabBar::tab:selected { background: #182a22; color: #f2fbf7; }
+            QTabBar::tab:hover { color: #e7f3ec; }
+            QTableWidget {
+                background: #101a16; border: 1px solid #223a31; border-radius: 10px;
+                gridline-color: #223a31; color: #e7f3ec; alternate-background-color: #13201b;
+            }
+            QTableWidget::item { padding: 6px; }
+            QHeaderView::section { background: #16261f; color: #d9ece3; border: none; border-bottom: 1px solid #223a31; padding: 8px; font-weight: 600; }
+            QGroupBox { border: 1px solid #223a31; border-radius: 12px; margin-top: 12px; padding: 14px 10px 10px 10px; background: #101a16; }
+            QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: #bfe0d1; }
+            QScrollArea { border: none; background: transparent; }
         """)
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 14, 14, 14)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 18, 18, 18)
+        root.setSpacing(14)
 
         top = QHBoxLayout()
         self.title = QLabel("پنل حساب چشم" if ui_rtl() else "Chashm Account Panel")
-        self.title.setFont(ui_font(16, QFont.Bold))
+        self.title.setFont(ui_font(20, QFont.Bold))
+        self.title.setStyleSheet("color:#f3fbf7;")
         top.addWidget(self.title)
         top.addStretch(1)
         self.statusLbl = QLabel("")

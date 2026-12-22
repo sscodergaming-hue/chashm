@@ -127,8 +127,11 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     email TEXT UNIQUE COLLATE NOCASE,
+    phone TEXT UNIQUE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
+    permissions TEXT,
+    is_owner INTEGER NOT NULL DEFAULT 0,
     plan TEXT NOT NULL DEFAULT 'free',
     plan_started_at TEXT,
     plan_expires_at TEXT,
@@ -243,6 +246,29 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_login_attempts_created ON login_attempts(created_at);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'normal' CHECK(priority IN ('low','normal','medium','critical')),
+    status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','answered','closed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    last_message_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status, updated_at);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    sender_role TEXT NOT NULL DEFAULT 'user',
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages(ticket_id, id);
 """
 
 
@@ -302,6 +328,9 @@ def _ensure_columns(db: sqlite3.Connection) -> None:
         "users": (
             ("totp_secret", "TEXT"),
             ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("phone", "TEXT"),
+            ("permissions", "TEXT"),
+            ("is_owner", "INTEGER NOT NULL DEFAULT 0"),
         ),
     }
     for table, columns in migrations.items():
@@ -548,6 +577,31 @@ def email_problem(email: Any, required: bool = False) -> str | None:
     return None
 
 
+PHONE_RE = re.compile(r'^(?:\+98|0098|0)?9\d{9}$')
+
+
+def normalize_phone(phone: Any) -> str:
+    if not isinstance(phone, str):
+        return ""
+    digits = re.sub(r'[\s\-()]+', '', phone.strip())
+    if digits.startswith('+98'):
+        digits = '0' + digits[3:]
+    elif digits.startswith('0098'):
+        digits = '0' + digits[4:]
+    if digits.startswith('98') and len(digits) == 12:
+        digits = '0' + digits[2:]
+    return digits
+
+
+def phone_problem(phone: Any, required: bool = False) -> str | None:
+    if phone is None or (isinstance(phone, str) and not phone.strip()):
+        return "phone_required" if required else None
+    norm = normalize_phone(phone)
+    if not PHONE_RE.match(norm):
+        return "phone_invalid"
+    return None
+
+
 def _row_get(row: sqlite3.Row | dict, key: str, default: Any = None) -> Any:
     try:
         return row[key]
@@ -556,11 +610,21 @@ def _row_get(row: sqlite3.Row | dict, key: str, default: Any = None) -> Any:
 
 
 def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
+    perms_raw = _row_get(row, "permissions", None)
+    perms = None
+    if isinstance(perms_raw, str) and perms_raw.strip():
+        try:
+            perms = json.loads(perms_raw)
+        except Exception:
+            perms = None
     return {
         "id": row["id"],
         "username": row["username"],
         "email": row["email"] or "",
+        "phone": _row_get(row, "phone", "") or "",
         "role": row["role"],
+        "is_owner": bool(_row_get(row, "is_owner", 0)),
+        "permissions": perms,
         "plan": row["plan"],
         "plan_started_at": row["plan_started_at"],
         "plan_expires_at": row["plan_expires_at"],
@@ -577,14 +641,21 @@ def create_user(
     password: str,
     email: str | None = None,
     role: str = "user",
+    phone: str | None = None,
+    is_owner: bool = False,
+    permissions: list[str] | None = None,
 ) -> sqlite3.Row:
     now = iso()
     username = username.strip()
     email = (email or "").strip().lower() or None
+    phone_norm = normalize_phone(phone) if phone else None
+    if phone_norm == "":
+        phone_norm = None
+    perms = json.dumps(permissions) if permissions else None
     with transaction(db, immediate=True):
         cur = db.execute(
-            "INSERT INTO users (username, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)",
-            (username, email, hash_password(password), role, now),
+            "INSERT INTO users (username, email, phone, password_hash, role, is_owner, permissions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (username, email, phone_norm, hash_password(password), role, 1 if is_owner else 0, perms, now),
         )
         user_id = cur.lastrowid
     return db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -599,6 +670,12 @@ def find_user_by_identifier(db: sqlite3.Connection, identifier: str) -> sqlite3.
         return row
     if "@" in ident:
         return db.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (ident.lower(),)).fetchone()
+    # phone lookup
+    phone_norm = normalize_phone(ident)
+    if phone_norm:
+        row = db.execute("SELECT * FROM users WHERE phone = ?", (phone_norm,)).fetchone()
+        if row:
+            return row
     return None
 
 

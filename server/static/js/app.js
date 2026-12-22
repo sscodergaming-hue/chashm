@@ -96,7 +96,7 @@
     else if (name === "lens") { renderLens(); renderQuotaWidgets(); }
     else if (name === "plans") { ensurePlans(); loadPayments(); renderPlans(); }
     else if (name === "payments") { loadPayments(); }
-    else if (name === "security") { renderProfile(); render2FA(); loadSessions(); loadUsage(); }
+    else if (name === "security") { renderProfile(); render2FA(); loadSessions(); loadUsage(); loadTickets(); }
   }
 
   /* ====================================================================== quota widgets */
@@ -1048,11 +1048,15 @@
       </div>
       <div class="kv">
         <div class="kv-row"><span class="k">${esc(t("common.username"))}</span><span class="v ltr">${esc(u.username)}</span></div>
+        <div class="kv-row"><span class="k">${esc(t("common.phone"))}</span><span class="v ltr">${esc(u.phone || "—")}</span></div>
         <div class="kv-row"><span class="k">${esc(t("common.email"))}</span><span class="v ltr">${esc(u.email || "—")}</span></div>
         <div class="kv-row"><span class="k">${esc(t("common.plan"))}</span><span class="v">${esc(planName(q ? q.plan_id : u.plan))}</span></div>
         <div class="kv-row"><span class="k">${esc(t("sec.joined"))}</span><span class="v">${esc(fmtDateTime(u.created_at))}</span></div>
         <div class="kv-row"><span class="k">${esc(t("sec.lastLogin"))}</span><span class="v">${esc(u.last_login_at ? fmtDateTime(u.last_login_at) : "—")}</span></div>
       </div>`;
+    const pu = document.getElementById('profileUsername'); if (pu && !pu.value) pu.value = u.username || '';
+    const pp = document.getElementById('profilePhone'); if (pp && !pp.value) pp.value = u.phone || '';
+    const pe = document.getElementById('profileEmail'); if (pe && !pe.value) pe.value = u.email || '';
   }
 
   async function loadSessions() {
@@ -1225,6 +1229,98 @@
     }
   }
 
+  async function saveProfile(e) {
+    e.preventDefault();
+    const errBox = document.getElementById('profileError');
+    errBox.hidden = true;
+    const body = {
+      username: document.getElementById('profileUsername').value.trim(),
+      phone: document.getElementById('profilePhone').value.trim(),
+      email: document.getElementById('profileEmail').value.trim(),
+      currentPassword: document.getElementById('profileCurrentPw').value,
+    };
+    if (!body.currentPassword) { errBox.textContent = t('common.required'); errBox.hidden = false; return; }
+    const btn = document.getElementById('profileSubmit'); btn.disabled = true;
+    try {
+      const res = await api('/api/me/profile', { method: 'POST', body, redirectOn401: false });
+      state.user = res.user; state.isAdmin = !!res.isAdmin; state.csrf = res.csrfToken || '';
+      toast(t('profile.saved'), 'ok');
+      document.getElementById('profileCurrentPw').value = '';
+      renderProfile();
+      renderChrome();
+    } catch (err) { errBox.textContent = errText(err); errBox.hidden = false; }
+    finally { btn.disabled = false; }
+  }
+
+  async function loadTickets() {
+    const box = document.getElementById('ticketsList'); if (!box) return;
+    box.innerHTML = `<div class="loading-block"><span class="spinner"></span><span>${esc(t('common.loading'))}</span></div>`;
+    try {
+      const res = await api('/api/tickets', { redirectOn401: false });
+      const items = res.tickets || [];
+      if (!items.length) { box.innerHTML = `<div class="empty">${esc(t('tickets.empty'))}</div>`; return; }
+      box.innerHTML = `<div class="list">` + items.map(tk => `
+        <div class="list-row">
+          <div>
+            <div style="font-weight:700">${esc(tk.subject)}</div>
+            <div class="muted small">${esc(tk.priority)} · ${esc(tk.status)} · ${esc(tk.updated_at || '')}</div>
+          </div>
+          <button type="button" class="btn btn-sm" data-open-ticket="${tk.id}">${esc(t('tickets.reply'))}</button>
+        </div>`).join('') + `</div>`;
+      box.querySelectorAll('[data-open-ticket]').forEach(btn => btn.addEventListener('click', () => openTicket(Number(btn.getAttribute('data-open-ticket')))));
+    } catch (err) { box.innerHTML = `<div class="empty">${esc(errText(err))}</div>`; }
+  }
+
+  async function openTicket(tid) {
+    try {
+      const res = await api('/api/tickets/' + tid, { redirectOn401: false });
+      const tk = res.ticket; const msgs = res.messages || [];
+      const html = `<div class="stack">
+        <div class="muted small">${esc(tk.subject)} · ${esc(tk.priority)} · ${esc(tk.status)}</div>
+        <div style="max-height:280px;overflow:auto;display:grid;gap:.5rem">${msgs.map(m => `<div class="card" style="padding:.7rem"><div class="small muted">${esc(m.sender_role)} ${esc(m.sender_username||'')}</div><div>${esc(m.message)}</div></div>`).join('')}</div>
+        ${tk.status !== 'closed' ? `<div class="field"><label>${esc(t('tickets.message'))}</label><textarea class="input" id="ticketReplyMsg" rows="3"></textarea></div>
+        <div class="row" style="gap:.5rem"><button type="button" class="btn btn-primary" id="ticketReplySend">${esc(t('tickets.send'))}</button><button type="button" class="btn" id="ticketCloseBtn">${esc(t('tickets.close'))}</button></div>` : ''}
+      </div>`;
+      const m = openModal({ title: t('tickets.title'), html, onMount: ({ root, close }) => {
+        const send = root.querySelector('#ticketReplySend');
+        if (send) send.addEventListener('click', async () => {
+          const msg = root.querySelector('#ticketReplyMsg').value.trim(); if (!msg) return;
+          send.disabled = true; try { await api('/api/tickets/'+tid+'/messages',{method:'POST', body:{message:msg}, redirectOn401:false}); close(); loadTickets(); } catch(e){ toast(errText(e),'err'); send.disabled=false; }
+        });
+        const closeBtn = root.querySelector('#ticketCloseBtn');
+        if (closeBtn) closeBtn.addEventListener('click', async () => { try { await api('/api/tickets/'+tid+'/close',{method:'POST', redirectOn401:false}); close(); loadTickets(); } catch(e){ toast(errText(e),'err'); } });
+      }});
+    } catch (err) { toast(errText(err), 'err'); }
+  }
+
+  function openNewTicketModal() {
+    const html = `<form id="newTicketForm" class="stack" novalidate>
+      <div class="form-error" id="newTicketErr" hidden></div>
+      <div class="field"><label>${esc(t('tickets.subject'))}</label><input class="input" id="tkSubject" maxlength="120" required></div>
+      <div class="field"><label>${esc(t('tickets.priority'))}</label>
+        <select class="input" id="tkPriority">
+          <option value="normal">${esc(t('tickets.priority.normal'))}</option>
+          <option value="medium">${esc(t('tickets.priority.medium'))}</option>
+          <option value="critical">${esc(t('tickets.priority.critical'))}</option>
+          <option value="low">${esc(t('tickets.priority.low'))}</option>
+        </select>
+      </div>
+      <div class="field"><label>${esc(t('tickets.message'))}</label><textarea class="input" id="tkMessage" rows="4" required></textarea></div>
+      <button type="submit" class="btn btn-primary" id="tkSubmit">${esc(t('tickets.send'))}</button>
+    </form>`;
+    openModal({ title: t('tickets.new'), html, onMount: ({ root, close }) => {
+      root.querySelector('#newTicketForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const errBox = root.querySelector('#newTicketErr'); errBox.hidden = true;
+        const body = { subject: root.querySelector('#tkSubject').value.trim(), priority: root.querySelector('#tkPriority').value, message: root.querySelector('#tkMessage').value.trim() };
+        if (!body.subject || !body.message) { errBox.textContent=t('common.required'); errBox.hidden=false; return; }
+        const btn = root.querySelector('#tkSubmit'); btn.disabled=true;
+        try { await api('/api/tickets', { method:'POST', body, redirectOn401:false }); toast(t('tickets.created'),'ok'); close(); loadTickets(); }
+        catch(err){ errBox.textContent=errText(err); errBox.hidden=false; btn.disabled=false; }
+      });
+    }});
+  }
+
   async function logout() {
     try { await api("/api/auth/logout", { method: "POST", redirectOn401: false }); } catch (e) { /* ignore */ }
     state.user = null; state.csrf = ""; state.isAdmin = false;
@@ -1246,6 +1342,7 @@
             <label class="switch" style="font-weight:600"><input type="checkbox" id="remember"><span>${esc(t("auth.remember"))}</span></label>
           ` : `
             <div class="field"><label for="username">${esc(t("common.username"))}</label><input class="input ltr" id="username" type="text" autocomplete="username" maxlength="32" required></div>
+            <div class="field"><label for="phone">${esc(t("common.phone"))}</label><input class="input ltr" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="14" placeholder="0912..." required><span class="hint">${esc(t("common.phoneHint"))}</span></div>
             <div class="field"><label for="email">${esc(t("common.email"))} <span class="muted">(${esc(t("common.optional"))})</span></label><input class="input ltr" id="email" type="email" autocomplete="email"></div>
             <div class="field"><label for="password">${esc(t("common.password"))}</label><input class="input" id="password" type="password" autocomplete="new-password" required><span class="hint">${esc(t("auth.pwHint"))}</span></div>
             <div class="field"><label for="password2">${esc(t("auth.passwordPh2"))}</label><input class="input" id="password2" type="password" autocomplete="new-password" required></div>
@@ -1276,12 +1373,13 @@
               if (totp) body.totp = totp;
             } else {
               const username = root.querySelector("#username").value.trim();
+              const phone = root.querySelector("#phone").value.trim();
               const email = root.querySelector("#email").value.trim();
               const password = root.querySelector("#password").value;
               const password2 = root.querySelector("#password2").value;
-              if (!username || !password) { errBox.textContent = t("common.required"); errBox.hidden = false; return; }
+              if (!username || !phone || !password) { errBox.textContent = t("common.required"); errBox.hidden = false; return; }
               if (password !== password2) { errBox.textContent = t("auth.passwordMismatch"); errBox.hidden = false; return; }
-              body = { username, password }; if (email) body.email = email;
+              body = { username, phone, password }; if (email) body.email = email;
             }
             submit.disabled = true;
             try {
@@ -1367,6 +1465,10 @@
     document.getElementById("sideLogout").addEventListener("click", logout);
     document.getElementById("topLogout").addEventListener("click", logout);
     document.getElementById("pwForm").addEventListener("submit", changePassword);
+    const profileForm = document.getElementById("profileForm");
+    if (profileForm) profileForm.addEventListener("submit", saveProfile);
+    const newTicketBtn = document.getElementById("newTicketBtn");
+    if (newTicketBtn) newTicketBtn.addEventListener("click", openNewTicketModal);
     const logoutAllBtn = document.getElementById("logoutAllBtn");
     if (logoutAllBtn) logoutAllBtn.addEventListener("click", logoutAll);
     document.getElementById("paymentsRefresh").addEventListener("click", () => { loadPayments(); toast(t("common.loading"), "ok"); });

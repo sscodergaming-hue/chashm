@@ -432,6 +432,10 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         if problem:
             fail(400, problem, "Please enter a valid email address.")
         email = (data.get("email") or "").strip().lower() or None
+        problem = core.phone_problem(data.get("phone"), required=True)
+        if problem:
+            fail(400, problem, "Please enter a valid mobile number.")
+        phone = core.normalize_phone(data.get("phone"))
         native_client = data.get("client") == "native"
 
         ip = client_ip()
@@ -445,12 +449,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             fail(429, "too_many_attempts", "Too many registration attempts. Try again later.")
 
         try:
-            user = core.create_user(conn, username, data["password"], email=email)
+            user = core.create_user(conn, username, data["password"], email=email, phone=phone)
         except sqlite3.IntegrityError:
             existing = conn.execute("SELECT id FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
             if existing:
                 fail(409, "username_taken", "This username is already taken.")
-            fail(409, "email_taken", "This email is already registered.")
+            existing = conn.execute("SELECT id FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone() if email else None
+            if existing:
+                fail(409, "email_taken", "This email is already registered.")
+            existing = conn.execute("SELECT id FROM users WHERE phone = ?", (phone,)).fetchone()
+            if existing:
+                fail(409, "phone_taken", "This mobile number is already registered.")
+            fail(409, "conflict", "This account already exists.")
         with core.transaction(conn, immediate=True):
             conn.execute(
                 "INSERT INTO login_attempts (identifier, ip, success, created_at) VALUES (?, ?, 1, ?)",
@@ -735,6 +745,209 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         ).fetchall()
         data["events"] = [dict(e) for e in events]
         return data
+
+
+    @app.post("/api/me/profile")
+    def me_profile_update():
+        conn = db()
+        user, session, _via = auth()
+        data = json_body()
+        current = data.get("currentPassword")
+        if not isinstance(current, str) or not core.verify_password(user["password_hash"], current):
+            fail(400, "current_password_wrong", "Your current password is incorrect.")
+        changes = []
+        with core.transaction(conn, immediate=True):
+            fresh = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+            if "username" in data and data.get("username") is not None:
+                username = str(data.get("username") or "").strip()
+                problem = core.username_problem(username)
+                if problem:
+                    fail(400, problem, "Username must be 3–32 characters: letters, digits, dot, dash or underscore.")
+                if username.lower() != (fresh["username"] or "").lower():
+                    exists = conn.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE AND id != ?", (username, user["id"])).fetchone()
+                    if exists:
+                        fail(409, "username_taken", "This username is already taken.")
+                    conn.execute("UPDATE users SET username = ? WHERE id = ?", (username, user["id"]))
+                    changes.append(f"username={username}")
+            if "phone" in data and data.get("phone") is not None:
+                problem = core.phone_problem(data.get("phone"), required=True)
+                if problem:
+                    fail(400, problem, "Please enter a valid mobile number.")
+                phone = core.normalize_phone(data.get("phone"))
+                if phone != (fresh["phone"] or ""):
+                    exists = conn.execute("SELECT 1 FROM users WHERE phone = ? AND id != ?", (phone, user["id"])).fetchone()
+                    if exists:
+                        fail(409, "phone_taken", "This mobile number is already registered.")
+                    conn.execute("UPDATE users SET phone = ? WHERE id = ?", (phone, user["id"]))
+                    changes.append("phone=updated")
+            if "email" in data and data.get("email") is not None:
+                problem = core.email_problem(data.get("email"), required=False)
+                if problem:
+                    fail(400, problem, "Please enter a valid email address.")
+                email = (str(data.get("email") or "").strip().lower() or None)
+                if email != (fresh["email"] or None):
+                    if email:
+                        exists = conn.execute("SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ?", (email, user["id"])).fetchone()
+                        if exists:
+                            fail(409, "email_taken", "This email is already registered.")
+                    conn.execute("UPDATE users SET email = ? WHERE id = ?", (email, user["id"]))
+                    changes.append("email=updated")
+            if not changes:
+                fail(400, "nothing_to_update", "No changes were provided.")
+            core.add_audit(conn, fresh, "user.profile_updated", target=f"user:{user['id']}", detail=", ".join(changes), ip=client_ip())
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        return jsonify(me_payload(conn, updated, session))
+
+    # ======================================================================
+    # tickets
+    # ======================================================================
+    def ticket_json(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"], "user_id": row["user_id"], "subject": row["subject"],
+            "priority": row["priority"], "status": row["status"],
+            "created_at": row["created_at"], "updated_at": row["updated_at"], "last_message_at": row["last_message_at"],
+            "username": row["username"] if "username" in row.keys() else None,
+        }
+
+    def ticket_message_json(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"], "ticket_id": row["ticket_id"], "sender_id": row["sender_id"],
+            "sender_role": row["sender_role"], "message": row["message"], "created_at": row["created_at"],
+            "sender_username": row["sender_username"] if "sender_username" in row.keys() else None,
+        }
+
+    @app.get("/api/tickets")
+    def tickets_list():
+        conn = db()
+        user, _session, _via = auth()
+        rows = conn.execute(
+            """SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id
+               WHERE t.user_id=? ORDER BY t.updated_at DESC LIMIT 200""", (user["id"],)
+        ).fetchall()
+        return jsonify({"tickets": [ticket_json(r) for r in rows]})
+
+    @app.post("/api/tickets")
+    def tickets_create():
+        conn = db()
+        user, _session, _via = auth()
+        data = json_body()
+        subject = str(data.get("subject") or "").strip()
+        message = str(data.get("message") or "").strip()
+        priority = str(data.get("priority") or "normal").strip().lower()
+        if len(subject) < 3 or len(subject) > 120:
+            fail(400, "ticket_invalid", "Subject must be 3-120 characters.")
+        if len(message) < 5 or len(message) > 4000:
+            fail(400, "ticket_invalid", "Message must be 5-4000 characters.")
+        if priority not in ("low", "normal", "medium", "critical"):
+            fail(400, "ticket_invalid", "Invalid priority.")
+        now = core.iso()
+        with core.transaction(conn, immediate=True):
+            cur = conn.execute(
+                "INSERT INTO tickets (user_id, subject, priority, status, created_at, updated_at, last_message_at) VALUES (?,?,?,?,?,?,?)",
+                (user["id"], subject, priority, "open", now, now, now)
+            )
+            tid = cur.lastrowid
+            conn.execute(
+                "INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message, created_at) VALUES (?,?,?,?,?)",
+                (tid, user["id"], "user", message, now)
+            )
+            core.add_audit(conn, user, "ticket.created", target=f"ticket:{tid}", detail=f"priority={priority}", ip=client_ip())
+            row = conn.execute("SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=?", (tid,)).fetchone()
+        return jsonify({"ticket": ticket_json(row)}), 201
+
+    @app.get("/api/tickets/<int:tid>")
+    def ticket_detail(tid: int):
+        conn = db()
+        user, _session, _via = auth()
+        row = conn.execute("SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=? AND t.user_id=?", (tid, user["id"])).fetchone()
+        if not row:
+            fail(404, "not_found", "Ticket not found.")
+        msgs = conn.execute(
+            """SELECT m.*, u.username AS sender_username FROM ticket_messages m
+               LEFT JOIN users u ON u.id=m.sender_id WHERE m.ticket_id=? ORDER BY m.id ASC""", (tid,)
+        ).fetchall()
+        return jsonify({"ticket": ticket_json(row), "messages": [ticket_message_json(m) for m in msgs]})
+
+    @app.post("/api/tickets/<int:tid>/messages")
+    def ticket_reply(tid: int):
+        conn = db()
+        user, _session, _via = auth()
+        data = json_body()
+        message = str(data.get("message") or "").strip()
+        if len(message) < 1 or len(message) > 4000:
+            fail(400, "ticket_invalid", "Message must be 1-4000 characters.")
+        row = conn.execute("SELECT * FROM tickets WHERE id=? AND user_id=?", (tid, user["id"])).fetchone()
+        if not row:
+            fail(404, "not_found", "Ticket not found.")
+        if row["status"] == "closed":
+            fail(400, "ticket_closed", "Ticket is closed.")
+        now = core.iso()
+        with core.transaction(conn, immediate=True):
+            conn.execute("INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message, created_at) VALUES (?,?,?,?,?)",
+                         (tid, user["id"], "user", message, now))
+            conn.execute("UPDATE tickets SET updated_at=?, last_message_at=?, status='open' WHERE id=?", (now, now, tid))
+        return jsonify({"ok": True})
+
+    @app.post("/api/tickets/<int:tid>/close")
+    def ticket_close(tid: int):
+        conn = db()
+        user, _session, _via = auth()
+        row = conn.execute("SELECT * FROM tickets WHERE id=? AND user_id=?", (tid, user["id"])).fetchone()
+        if not row:
+            fail(404, "not_found", "Ticket not found.")
+        with core.transaction(conn, immediate=True):
+            conn.execute("UPDATE tickets SET status='closed', updated_at=? WHERE id=?", (core.iso(), tid))
+        return jsonify({"ok": True})
+
+    # admin tickets
+    @app.get("/api/admin/tickets")
+    def admin_tickets():
+        conn = db()
+        auth(admin=True)
+        status = (request.args.get("status") or "").strip()
+        q = "SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id"
+        args = []
+        if status:
+            q += " WHERE t.status=?"
+            args.append(status)
+        q += " ORDER BY CASE t.priority WHEN 'critical' THEN 0 WHEN 'medium' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, t.updated_at DESC LIMIT 300"
+        rows = conn.execute(q, args).fetchall()
+        return jsonify({"tickets": [ticket_json(r) for r in rows]})
+
+    @app.get("/api/admin/tickets/<int:tid>")
+    def admin_ticket_detail(tid: int):
+        conn = db()
+        auth(admin=True)
+        row = conn.execute("SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=?", (tid,)).fetchone()
+        if not row:
+            fail(404, "not_found", "Ticket not found.")
+        msgs = conn.execute(
+            """SELECT m.*, u.username AS sender_username FROM ticket_messages m
+               LEFT JOIN users u ON u.id=m.sender_id WHERE m.ticket_id=? ORDER BY m.id ASC""", (tid,)
+        ).fetchall()
+        return jsonify({"ticket": ticket_json(row), "messages": [ticket_message_json(m) for m in msgs]})
+
+    @app.post("/api/admin/tickets/<int:tid>/reply")
+    def admin_ticket_reply(tid: int):
+        conn = db()
+        admin, _session, _via = auth(admin=True)
+        data = json_body()
+        message = str(data.get("message") or "").strip()
+        new_status = str(data.get("status") or "answered").strip().lower()
+        if len(message) < 1 or len(message) > 4000:
+            fail(400, "ticket_invalid", "Message must be 1-4000 characters.")
+        if new_status not in ("open", "answered", "closed"):
+            fail(400, "ticket_invalid", "Invalid status.")
+        row = conn.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+        if not row:
+            fail(404, "not_found", "Ticket not found.")
+        now = core.iso()
+        with core.transaction(conn, immediate=True):
+            conn.execute("INSERT INTO ticket_messages (ticket_id, sender_id, sender_role, message, created_at) VALUES (?,?,?,?,?)",
+                         (tid, admin["id"], "admin", message, now))
+            conn.execute("UPDATE tickets SET updated_at=?, last_message_at=?, status=? WHERE id=?", (now, now, new_status, tid))
+            core.add_audit(conn, admin, "ticket.replied", target=f"ticket:{tid}", detail=f"status={new_status}", ip=client_ip())
+        return jsonify({"ok": True})
 
     @app.get("/api/payment-info")
     def payment_info():
@@ -1383,6 +1596,38 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 new_expiry = core.iso(base + timedelta(days=days))
                 conn.execute("UPDATE users SET plan_expires_at = ? WHERE id = ?", (new_expiry, uid))
                 changes.append(f"extend_days={days}")
+
+            if "role" in data:
+                if not bool(admin["is_owner"]):
+                    fail(403, "owner_only", "Only the main admin can change roles.")
+                new_role = str(data.get("role") or "").strip().lower()
+                if new_role not in ("user", "admin"):
+                    fail(400, "role_invalid", "Invalid role.")
+                if uid == admin["id"] and new_role != "admin":
+                    fail(400, "cannot_modify_self", "You cannot demote your own account.")
+                if target["role"] == "admin" and new_role != "admin":
+                    other_admins = conn.execute(
+                        "SELECT COUNT(*) AS c FROM users WHERE role='admin' AND disabled=0 AND id!=?", (uid,)
+                    ).fetchone()["c"]
+                    if other_admins == 0:
+                        fail(400, "last_admin", "The last active administrator cannot be demoted.")
+                conn.execute("UPDATE users SET role=? WHERE id=?", (new_role, uid))
+                changes.append(f"role={new_role}")
+
+            if "permissions" in data:
+                if not bool(admin["is_owner"]):
+                    fail(403, "owner_only", "Only the main admin can change permissions.")
+                perms = data.get("permissions")
+                if perms is None:
+                    perms_val = None
+                elif isinstance(perms, list):
+                    allowed = {"users","payments","plans","settings","tickets","audit","exports"}
+                    clean = [str(p).strip() for p in perms if str(p).strip() in allowed]
+                    perms_val = json.dumps(sorted(set(clean)))
+                else:
+                    fail(400, "permissions_invalid", "Permissions must be a list.")
+                conn.execute("UPDATE users SET permissions=? WHERE id=?", (perms_val, uid))
+                changes.append("permissions=updated")
 
             if "disabled" in data:
                 if uid == admin["id"] and bool(data.get("disabled")):

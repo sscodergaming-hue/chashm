@@ -69,7 +69,7 @@ def cmd_create_admin(db_path: str, args) -> int:
         if problem:
             print("Error: invalid email address.", file=sys.stderr)
             return 2
-        user = core.create_user(db, username, password, email=email, role="admin")
+        user = core.create_user(db, username, password, email=email, role="admin", is_owner=True)
         with core.transaction(db, immediate=True):
             core.add_audit(db, None, "admin.created", target=f"user:{user['id']}", detail=f"username={user['username']}")
         print(f"Administrator '{user['username']}' created (id {user['id']}).")
@@ -107,7 +107,7 @@ def cmd_bootstrap_admin(db_path: str, args) -> int:
         pw_problem = core.password_problem(password)
         if pw_problem:
             print("Warning: CHASHM_ADMIN_PASSWORD is weak; accepting because it was explicitly configured.", file=sys.stderr)
-        user = core.create_user(db, username, password, email=email, role="admin")
+        user = core.create_user(db, username, password, email=email, role="admin", is_owner=True)
         with core.transaction(db, immediate=True):
             core.add_audit(db, None, "admin.created", target=f"user:{user['id']}", detail=f"username={user['username']}")
         print(f"Administrator '{user['username']}' created (id {user['id']}).")

@@ -206,6 +206,24 @@
             </div>
           </div>
           <div class="card mt-2">
+            <div class="card-title"><span data-icon="user"></span><span data-i18n="profile.title">پروفایل و امنیت</span></div>
+            <form id="profileForm" class="stack" novalidate>
+              <div class="form-error" id="profileError" hidden></div>
+              <div class="field"><label for="profileUsername" data-i18n="profile.username">نام کاربری جدید</label><input class="input ltr" id="profileUsername" type="text" maxlength="32"></div>
+              <div class="field"><label for="profilePhone" data-i18n="common.phone">شماره موبایل</label><input class="input ltr" id="profilePhone" type="tel" maxlength="14"></div>
+              <div class="field"><label for="profileEmail" data-i18n="common.email">ایمیل</label><input class="input ltr" id="profileEmail" type="email"></div>
+              <div class="field"><label for="profileCurrentPw" data-i18n="profile.currentPassword">رمز عبور فعلی (برای تایید)</label><input class="input" id="profileCurrentPw" type="password" autocomplete="current-password" required></div>
+              <button type="submit" class="btn btn-primary" id="profileSubmit"><span data-icon="shield"></span><span data-i18n="profile.save">ذخیره تغییرات</span></button>
+            </form>
+          </div>
+          <div class="card mt-2">
+            <div class="row between" style="gap:.6rem;flex-wrap:wrap">
+              <div class="card-title" style="margin-bottom:0"><span data-icon="help"></span><span data-i18n="tickets.title">پشتیبانی / تیکت</span></div>
+              <button type="button" class="btn btn-sm" id="newTicketBtn"><span data-icon="plus"></span><span data-i18n="tickets.new">تیکت جدید</span></button>
+            </div>
+            <div id="ticketsList" class="mt-2"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+          </div>
+          <div class="card mt-2">
             <div class="row between" style="gap:.6rem;flex-wrap:wrap">
               <div>
                 <div class="card-title" style="margin-bottom:.2rem"><span data-icon="shield"></span><span data-i18n="sec.2fa">احراز هویت دومرحله‌ای</span></div>

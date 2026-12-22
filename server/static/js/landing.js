@@ -277,3 +277,15 @@
     }
   });
 })();
+
+(async function checkAppUpdate(){
+  try{const r=await fetch('/api/app-update',{credentials:'same-origin'}); if(!r.ok) return; const d=await r.json(); const v=(d.latest_version||'').trim(); if(!v) return;
+  const dismissed=localStorage.getItem('chashm_dismissed_version')||''; if(dismissed===v && !d.force) return;
+  const msg=(document.documentElement.lang==='fa'?(d.message_fa||d.message_en):(d.message_en||d.message_fa))||('Update available: '+v);
+  const bar=document.createElement('div'); bar.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;display:flex;gap:.75rem;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid rgba(103,240,255,.35);background:rgba(8,16,28,.96);color:#e6f3ff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+  bar.innerHTML='<div><strong>Update '+v+'</strong><div style="opacity:.85;font-size:.9rem">'+msg.replace(/</g,'&lt;')+'</div></div>';
+  const actions=document.createElement('div'); actions.style.display='flex'; actions.style.gap='.5rem';
+  if(d.url){const a=document.createElement('a'); a.href=d.url; a.target='_blank'; a.rel='noopener'; a.textContent='Download'; a.style.cssText='padding:.5rem .8rem;border-radius:10px;background:#2de38a;color:#001018;text-decoration:none;font-weight:700'; actions.appendChild(a);} 
+  const x=document.createElement('button'); x.textContent='Later'; x.style.cssText='padding:.5rem .8rem;border-radius:10px;background:#132033;color:#e6f3ff;border:1px solid rgba(103,240,255,.25)'; x.onclick=()=>{localStorage.setItem('chashm_dismissed_version',v); bar.remove();}; actions.appendChild(x);
+  bar.appendChild(actions); document.body.appendChild(bar);}catch(e){}
+})();

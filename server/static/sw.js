@@ -1,6 +1,6 @@
 /* Chashm service worker: app-shell precache + network-first for pages,
    cache-first for static assets, never caches API responses or receipts. */
-const VERSION = "chashm-v2.2.0";
+const VERSION = "chashm-v2.3.0";
 const STATIC_CACHE = VERSION + "-static";
 const PAGE_CACHE = VERSION + "-pages";
 

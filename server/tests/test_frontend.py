@@ -48,6 +48,9 @@ class FrontendStaticTests(unittest.TestCase):
             "COOKIE_SECURE": False,
         })
         cls.client = cls.app.test_client()
+        # /app and /admin are served only to embedded clients (not public web).
+        cls.client.environ_base["HTTP_USER_AGENT"] = "ChashmDesktop/2.0 QtWebEngine/6"
+        cls.web_client = cls.app.test_client()
 
     @classmethod
     def tearDownClass(cls):
@@ -98,6 +101,17 @@ class FrontendStaticTests(unittest.TestCase):
                 self.assertIn(f'src="/static/js/{name}"', html)
         admin_html = self.client.get("/admin").get_data(as_text=True)
         self.assertIn('name="robots" content="noindex,nofollow"', admin_html)
+
+    def test_panel_pages_blocked_for_public_browser(self):
+        # Public web/browser should not see the panel; only embedded clients.
+        for route in ("/app", "/admin"):
+            res = self.web_client.get(route)
+            self.assertIn(res.status_code, (302, 303, 307), route)
+            self.assertEqual(res.headers.get("Location", "").rstrip("/").endswith("/") or res.headers.get("Location"), res.headers.get("Location"))
+            self.assertTrue(res.headers.get("Location", "").endswith("/"), route)
+        # Download page remains public.
+        res = self.web_client.get("/")
+        self.assertEqual(res.status_code, 200)
 
     # --------------------------------------------------------------- assets
     def test_static_files_and_mimetypes(self):

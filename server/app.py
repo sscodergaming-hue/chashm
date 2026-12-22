@@ -343,6 +343,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     # ======================================================================
     static_dir = base_dir / "static"
 
+    def _is_client_request() -> bool:
+        ua = str(request.user_agent.string or "")
+        if "ChashmAndroid/" in ua or "ChashmDesktop/" in ua:
+            return True
+        # QtWebEngine (desktop embedded panel) is allowed.
+        if "QtWebEngine/" in ua:
+            return True
+        # Explicit client hint (used by embedded clients / tests when needed).
+        if request.headers.get("X-Chashm-Client") == "1":
+            return True
+        return False
+
     def _serve_page(name: str, status: int = 200):
         resp = send_from_directory(static_dir, name, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
@@ -355,10 +367,14 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/app")
     def page_app():
+        if not _is_client_request():
+            return redirect("/", code=302)
         return _serve_page("app.html")
 
     @app.get("/admin")
     def page_admin():
+        if not _is_client_request():
+            return redirect("/", code=302)
         return _serve_page("admin.html")
 
     @app.get("/manifest.webmanifest")

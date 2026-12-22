@@ -103,7 +103,7 @@ CHASHM_DATA_DIR=/opt/chashm/data
 CHASHM_DB=/opt/chashm/data/chashm.db
 CHASHM_UPLOADS=/opt/chashm/data/receipts
 CHASHM_ADMIN_USERNAME=admin
-CHASHM_ADMIN_PASSWORD=change-me-now-12345
+CHASHM_ADMIN_PASSWORD=admin
 CHASHM_BEHIND_PROXY=1
 ```
 

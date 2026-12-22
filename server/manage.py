@@ -92,10 +92,26 @@ def cmd_bootstrap_admin(db_path: str, args) -> int:
         if not username or not password:
             print("Admin bootstrap: CHASHM_ADMIN_USERNAME/CHASHM_ADMIN_PASSWORD not set; skipping.")
             return 0
-        args.username, args.password = username, password
-        email = os.environ.get("CHASHM_ADMIN_EMAIL") or args.email
-        args.email = email
-        return cmd_create_admin(db_path, args)
+        email = (os.environ.get("CHASHM_ADMIN_EMAIL") or args.email or "").strip().lower() or None
+        problem = core.username_problem(username)
+        if problem:
+            print("Error: invalid CHASHM_ADMIN_USERNAME.", file=sys.stderr)
+            return 2
+        if db.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone():
+            print(f"Admin bootstrap: user '{username}' already exists; skipping.")
+            return 0
+        email_problem = core.email_problem(email)
+        if email_problem:
+            print("Error: invalid CHASHM_ADMIN_EMAIL.", file=sys.stderr)
+            return 2
+        pw_problem = core.password_problem(password)
+        if pw_problem:
+            print("Warning: CHASHM_ADMIN_PASSWORD is weak; accepting because it was explicitly configured.", file=sys.stderr)
+        user = core.create_user(db, username, password, email=email, role="admin")
+        with core.transaction(db, immediate=True):
+            core.add_audit(db, None, "admin.created", target=f"user:{user['id']}", detail=f"username={user['username']}")
+        print(f"Administrator '{user['username']}' created (id {user['id']}).")
+        return 0
     finally:
         db.close()
 

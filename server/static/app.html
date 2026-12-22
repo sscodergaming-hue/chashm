@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050907">
+  <title>چشم | داشبورد من</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="app">
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark"><span data-icon="eye"></span></span>
+        <span>چشم<small>Chashm</small></span>
+      </a>
+      <div class="side-label" data-i18n="app.nav.menu">منو</div>
+      <button type="button" class="nav-item active" data-page="dashboard"><span data-icon="home"></span><span data-i18n="app.nav.dashboard">داشبورد</span></button>
+      <button type="button" class="nav-item" data-page="lens"><span data-icon="eye"></span><span data-i18n="app.nav.lens">چشم من</span></button>
+      <button type="button" class="nav-item" data-page="plans"><span data-icon="crown"></span><span data-i18n="app.nav.plans">تعرفه‌ها</span></button>
+      <button type="button" class="nav-item" data-page="payments"><span data-icon="receipt"></span><span data-i18n="app.nav.payments">پرداخت‌ها</span><span class="nav-count" id="navPayCount" hidden></span></button>
+      <button type="button" class="nav-item" data-page="security"><span data-icon="shield"></span><span data-i18n="app.nav.security">امنیت</span></button>
+      <a class="nav-item" href="/admin" id="sidebarAdmin" hidden><span data-icon="settings"></span><span data-i18n="nav.admin">پنل مدیریت</span></a>
+      <div class="side-label">—</div>
+      <a class="nav-item" href="/"><span data-icon="globe"></span><span data-i18n="app.nav.home">خانه</span></a>
+      <div class="sidebar-foot">
+        <div class="side-user">
+          <div class="avatar" id="sideAvatar">؟</div>
+          <div class="grow">
+            <div class="name" id="sideName">…</div>
+            <div class="role" id="sidePlan">…</div>
+          </div>
+        </div>
+        <button type="button" class="nav-item" id="sideLogout"><span data-icon="logout"></span><span data-i18n="common.logout">خروج</span></button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="grow">
+          <h1 id="topTitle">داشبورد</h1>
+          <div class="sub" id="topSub"></div>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-sm btn-soft only-mobile" id="topAdmin" href="/admin" hidden><span data-icon="shield"></span><span data-i18n="admin.badge">مدیر</span></a>
+          <button type="button" class="lang-btn" data-lang-toggle aria-label="Language"><span data-icon="globe"></span><span data-lang-label>English</span></button>
+          <button type="button" class="btn btn-sm btn-ghost" id="topLogout"><span data-icon="logout"></span><span class="only-desktop" data-i18n="common.logout">خروج</span></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Dashboard -->
+        <section class="page active" id="page-dashboard" aria-labelledby="topTitle">
+          <div class="page-head">
+            <div>
+              <h2 id="dashHello">…</h2>
+              <p data-i18n="dash.sub">امروز چه چیزی را نگاه کنیم؟</p>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" data-goto="lens"><span data-icon="sparkles"></span><span data-i18n="dash.newSearch">جستجوی جدید با چشم</span></button>
+              <button type="button" class="btn" data-goto="plans"><span data-icon="crown"></span><span data-i18n="dash.upgrade">ارتقای اشتراک</span></button>
+            </div>
+          </div>
+          <div id="dashHero"></div>
+          <div class="dash-grid">
+            <div class="card">
+              <div class="card-title"><span data-icon="receipt"></span><span data-i18n="dash.recentPayments">پرداخت‌های اخیر</span><span class="grow"></span><button type="button" class="btn btn-sm btn-ghost" data-goto="payments"><span data-i18n="dash.viewAll">مشاهدهٔ همه</span><span data-icon="chevron" class="rtl-flip"></span></button></div>
+              <div id="dashPayments"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><span data-icon="sparkles"></span><span data-i18n="dash.tips">نکته‌های چشم</span></div>
+              <div class="tip-list">
+                <div class="tip"><span data-icon="check"></span><span data-i18n="dash.tip1">تصویر را در کادر جستجو بچسبانید (Ctrl+V) یا رها کنید تا سریع تحلیل شود.</span></div>
+                <div class="tip"><span data-icon="check"></span><span data-i18n="dash.tip2">برای پاسخ دقیق‌تر بنویسید: «این جدول را خلاصه کن و ستون‌هایش را توضیح بده».</span></div>
+                <div class="tip"><span data-icon="check"></span><span data-i18n="dash.tip3">پاسخ‌ها را می‌توانید کپی یا به‌صورت فایل Markdown ذخیره کنید.</span></div>
+                <div class="tip"><span data-icon="check"></span><span data-i18n="dash.tip4">پرداخت‌های در انتظار بررسی معمولاً کمتر از ۳۰ دقیقه تایید می‌شوند.</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Lens workspace -->
+        <section class="page" id="page-lens" aria-labelledby="topTitle">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="lens.title">میز کار چشم</h2>
+              <p data-i18n="lens.sub">یک تصویر بفرستید یا سؤالی بپرسید؛ چشم تحلیل می‌کند.</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="lensNewChat"><span data-icon="plus"></span><span data-i18n="lens.newChat">گفتگوی جدید</span></button>
+          </div>
+          <div class="lens-layout">
+            <div class="card lens-box">
+              <div class="lens-head">
+                <span class="brand-mark"><span data-icon="eye"></span></span>
+                <div class="grow">
+                  <div class="title" data-i18n="lens.ai">چشم</div>
+                  <div class="sub" id="lensHeadSub"></div>
+                </div>
+                <span class="badge badge-brand" id="lensQuotaBadge"></span>
+              </div>
+              <div class="lens-messages" id="lensMessages" aria-live="polite"></div>
+              <div class="lens-composer" id="lensComposer">
+                <div class="attach-preview" id="lensAttach" hidden></div>
+                <div class="composer-tools">
+                  <button type="button" class="tool-btn" id="lensAttachBtn"><span data-icon="image"></span><span data-i18n="lens.attach">افزودن تصویر</span></button>
+                  <input type="file" id="lensFile" accept="image/png,image/jpeg,image/webp" hidden>
+                  <label class="tool-btn" for="lensLang" style="cursor:pointer">
+                    <span data-icon="globe"></span>
+                    <select id="lensLang" class="select" style="border:0;background:transparent;padding:0 .2rem;width:auto;font:inherit;color:inherit;box-shadow:none"></select>
+                  </label>
+                </div>
+                <div class="composer-row">
+                  <textarea id="lensInput" class="textarea grow" rows="1" maxlength="8000" data-i18n-placeholder="lens.placeholder" placeholder="سؤال خود را بنویسید…"></textarea>
+                  <button type="button" class="btn btn-primary send-btn" id="lensSend" data-i18n-aria-label="lens.send" aria-label="ارسال"><span data-icon="send"></span></button>
+                </div>
+                <div class="composer-hint">
+                  <span><span data-icon="scan"></span> <span data-i18n="lens.pasteHint">Ctrl+V برای چسباندن تصویر · Enter برای ارسال</span></span>
+                  <span id="lensQuotaHint"></span>
+                </div>
+              </div>
+            </div>
+            <div class="side-stack">
+              <div class="card" id="lensQuotaCard"></div>
+              <div class="card">
+                <div class="card-title"><span data-icon="zap"></span><span data-i18n="lens.quickTitle">درخواست‌های سریع</span></div>
+                <div class="quick-prompts">
+                  <button type="button" class="quick-prompt" data-prompt="analyze" data-i18n="lens.analyze">تحلیل کن</button>
+                  <button type="button" class="quick-prompt" data-prompt="translate" data-i18n="lens.translate">ترجمه کن</button>
+                  <button type="button" class="quick-prompt" data-prompt="extract" data-i18n="lens.extract">متن را استخراج کن</button>
+                  <button type="button" class="quick-prompt" data-prompt="explain" data-i18n="lens.explain">ساده توضیح بده</button>
+                </div>
+                <hr class="divider">
+                <div class="tip"><span data-icon="shield"></span><span data-i18n="lens.privacy">تصویر شما فقط برای پاسخ به همین درخواست به سرویس هوش مصنوعی ارسال می‌شود و روی سرور چشم ذخیره نمی‌شود.</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Plans -->
+        <section class="page" id="page-plans" aria-labelledby="topTitle">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="plans.title">ارتقای اشتراک</h2>
+              <p data-i18n="plans.sub">پلن دلخواه را انتخاب کنید؛ پرداخت کارت‌به‌کارت است و مدیر آن را تایید می‌کند.</p>
+            </div>
+            <span class="badge badge-brand" id="plansCurrent"></span>
+          </div>
+          <div id="plansAlert"></div>
+          <div class="plans-grid" id="appPlansGrid">
+            <div class="loading-block" style="grid-column:1/-1"><span class="spinner lg"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div>
+          </div>
+          <div class="card mt-3">
+            <div class="card-title"><span data-icon="receipt"></span><span data-i18n="plans.paymentHistory">سفارش‌های من</span></div>
+            <div id="plansOrders"></div>
+          </div>
+        </section>
+
+        <!-- Payments -->
+        <section class="page" id="page-payments" aria-labelledby="topTitle">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="app.top.payments">پرداخت‌های من</h2>
+              <p data-i18n="app.top.paymentsSub">تاریخچهٔ سفارش‌ها و وضعیت بررسی رسید</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="paymentsRefresh"><span data-icon="refresh"></span><span data-i18n="common.refresh">به‌روزرسانی</span></button>
+          </div>
+          <div class="card card-pad-sm">
+            <div id="paymentsList"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+          </div>
+        </section>
+
+        <!-- Security -->
+        <section class="page" id="page-security" aria-labelledby="topTitle">
+          <div class="page-head">
+            <div>
+              <h2 data-i18n="sec.title">امنیت حساب</h2>
+              <p data-i18n="sec.sub">رمز عبور و نشست‌های فعال خود را مدیریت کنید.</p>
+            </div>
+          </div>
+          <div class="dash-grid" style="margin-top:0">
+            <div class="card">
+              <div class="card-title"><span data-icon="user"></span><span data-i18n="sec.profile">مشخصات حساب</span></div>
+              <div id="secProfile"></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><span data-icon="lock"></span><span data-i18n="sec.changePw">تغییر رمز عبور</span></div>
+              <form id="pwForm" class="stack" novalidate>
+                <div class="form-error" id="pwError" hidden></div>
+                <div class="field">
+                  <label for="curPw" data-i18n="sec.currentPw">رمز عبور فعلی</label>
+                  <input class="input" type="password" id="curPw" autocomplete="current-password" required>
+                </div>
+                <div class="field">
+                  <label for="newPw" data-i18n="sec.newPw">رمز عبور جدید</label>
+                  <input class="input" type="password" id="newPw" autocomplete="new-password" required>
+                  <span class="hint" data-i18n="auth.pwHint">حداقل ۸ کاراکتر شامل حرف و عدد</span>
+                </div>
+                <div class="field">
+                  <label for="newPw2" data-i18n="sec.confirmPw">تکرار رمز عبور جدید</label>
+                  <input class="input" type="password" id="newPw2" autocomplete="new-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="pwSubmit"><span data-icon="shield"></span><span data-i18n="sec.changePwBtn">تغییر رمز عبور</span></button>
+              </form>
+            </div>
+          </div>
+          <div class="card mt-2">
+            <div class="card-title"><span data-icon="monitor"></span><span data-i18n="sec.sessions">دستگاه‌ها و نشست‌های فعال</span></div>
+            <div id="secSessions"><div class="loading-block"><span class="spinner"></span><span data-i18n="common.loading">در حال بارگذاری…</span></div></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Bottom navigation">
+    <button type="button" class="nav-item active" data-page="dashboard"><span data-icon="home"></span><span data-i18n="app.nav.dashboard">داشبورد</span></button>
+    <button type="button" class="nav-item" data-page="lens"><span data-icon="eye"></span><span data-i18n="app.nav.lens">چشم من</span></button>
+    <button type="button" class="nav-item" data-page="plans"><span data-icon="crown"></span><span data-i18n="app.nav.plans">تعرفه‌ها</span></button>
+    <button type="button" class="nav-item" data-page="payments"><span data-icon="receipt"></span><span data-i18n="app.nav.payments">پرداخت‌ها</span></button>
+    <button type="button" class="nav-item" data-page="security"><span data-icon="shield"></span><span data-i18n="app.nav.security">امنیت</span></button>
+  </nav>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Chashm self-hosted stack: Flask + SQLite + receipt storage in one container.
+# Copy .env.example to .env, edit the values, then: docker compose up -d --build
+services:
+  chashm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chashm-server:2.0.0
+    restart: unless-stopped
+    ports:
+      # Bound to localhost by default; put Caddy/Nginx in front for HTTPS.
+      - "127.0.0.1:${CHASHM_PORT:-8787}:8787"
+    environment:
+      CHASHM_BEHIND_PROXY: ${CHASHM_BEHIND_PROXY:-0}
+      CHASHM_WORKERS: ${CHASHM_WORKERS:-2}
+      CHASHM_ADMIN_USERNAME: ${CHASHM_ADMIN_USERNAME:-admin}
+      CHASHM_ADMIN_EMAIL: ${CHASHM_ADMIN_EMAIL:-}
+      CHASHM_ADMIN_PASSWORD: ${CHASHM_ADMIN_PASSWORD:-}
+      CHASHM_UPSTREAM_API_KEY: ${CHASHM_UPSTREAM_API_KEY:-}
+      CHASHM_UPSTREAM_BASE_URL: ${CHASHM_UPSTREAM_BASE_URL:-}
+      CHASHM_UPSTREAM_MODEL: ${CHASHM_UPSTREAM_MODEL:-}
+      CHASHM_UPSTREAM_MODEL_PRO: ${CHASHM_UPSTREAM_MODEL_PRO:-}
+    volumes:
+      - chashm-data:/data
+
+volumes:
+  chashm-data:

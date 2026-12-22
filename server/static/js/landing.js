@@ -1,0 +1,266 @@
+/* Landing page: auth modal, plan cards, session-aware navigation. */
+(function () {
+  "use strict";
+  const { t, icon, api, escapeHtml, openModal, toast, errText, handleAuthError, formatNumber, formatPrice } = Chashm;
+  const state = Chashm.state;
+  let plans = [];
+  let currentAuthMode = "login";
+
+  const params = new URLSearchParams(location.search);
+  function nextUrl() {
+    const n = params.get("next");
+    if (n && n.startsWith("/") && !n.startsWith("//")) return n;
+    return "/app";
+  }
+
+  function year() {
+    const y = document.getElementById("year");
+    if (y) y.textContent = String(new Date().getFullYear());
+  }
+
+  /* ------------------------------------------------------------ navigation */
+  function renderNav() {
+    const box = document.getElementById("navAuth");
+    if (!box) return;
+    if (state.user) {
+      const admin = state.isAdmin
+        ? `<a class="btn btn-sm" href="/admin">${icon("shield")}<span>${escapeHtml(t("nav.admin"))}</span></a>`
+        : "";
+      box.innerHTML = `${admin}<a class="btn btn-primary btn-sm" href="/app">${icon("sparkles")}<span>${escapeHtml(t("nav.dashboard"))}</span></a>`;
+    } else {
+      box.innerHTML = `<button type="button" class="btn btn-sm btn-ghost" data-auth-open="login">${escapeHtml(t("nav.login"))}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-auth-open="register">${escapeHtml(t("nav.start"))}</button>`;
+    }
+    // Update hero / CTA buttons for signed-in users
+    document.querySelectorAll('[data-auth-open="register"]').forEach((btn) => {
+      if (state.user) {
+        btn.setAttribute("data-go-app", "1");
+      } else {
+        btn.removeAttribute("data-go-app");
+      }
+    });
+  }
+
+  async function refreshSession() {
+    try {
+      const me = await api("/api/me", { redirectOn401: false });
+      state.user = me.user;
+      state.isAdmin = !!me.isAdmin;
+      state.csrf = me.csrfToken || "";
+    } catch (e) {
+      state.user = null; state.isAdmin = false; state.csrf = "";
+    }
+    renderNav();
+  }
+
+  /* ----------------------------------------------------------------- plans */
+  function planUnit(plan) {
+    if (Number(plan.price) === 0) return t("pricing.unitFree");
+    return Number(plan.duration_days) === 30 ? t("pricing.perMonth") : (Number(plan.duration_days) + " " + t("common.days"));
+  }
+
+  function renderPlans() {
+    const grid = document.getElementById("plansGrid");
+    if (!grid) return;
+    if (!plans.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${icon("crown")}${escapeHtml(t("pricing.none"))}</div>`;
+      return;
+    }
+    grid.innerHTML = plans.map((plan) => {
+      const lang = state.lang;
+      const other = lang === "fa" ? "en" : "fa";
+      const features = String(plan["features_" + lang] || plan["features_" + other] || "").split("\n").map((s) => s.trim()).filter(Boolean);
+      const featured = plan.id === "plus";
+      const price = Number(plan.price) || 0;
+      const cta = price > 0 ? t("pricing.choose") : t("pricing.start");
+      return `<article class="plan-card${featured ? " featured" : ""}">
+        ${featured ? `<span class="plan-ribbon">${escapeHtml(t("pricing.popular"))}</span>` : ""}
+        <div class="plan-name">${escapeHtml(lang === "fa" ? plan.name_fa : plan.name_en)}</div>
+        <div class="plan-sub">${price > 0 ? escapeHtml((plan.quota ? formatNumber(plan.quota) : "") + " " + t("pricing.quotaUnit") + " · " + planUnit(plan)) : escapeHtml(t("pricing.freeSub"))}</div>
+        <div class="plan-price"><span class="num">${escapeHtml(formatNumber(price))}</span><span class="unit">${escapeHtml(t("common.toman"))}${price > 0 ? " · " + escapeHtml(planUnit(plan)) : ""}</span></div>
+        <ul class="plan-features">
+          ${features.map((f) => `<li>${icon("check")}<span>${escapeHtml(f)}</span></li>`).join("")}
+        </ul>
+        <button type="button" class="btn ${featured ? "btn-primary" : (price === 0 ? "btn-soft" : "")}" data-plan-buy="${escapeHtml(plan.id)}">
+          ${price > 0 ? icon("crown") : icon("sparkles")}<span>${escapeHtml(cta)}</span>
+        </button>
+      </article>`;
+    }).join("");
+  }
+
+  async function loadPlans() {
+    try {
+      const data = await api("/api/plans", { redirectOn401: false });
+      plans = data.plans || [];
+      renderPlans();
+    } catch (e) {
+      const grid = document.getElementById("plansGrid");
+      if (grid) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${icon("alert")}<div>${escapeHtml(errText(e))}</div>
+          <button type="button" class="btn btn-sm mt-1" data-retry-plans>${escapeHtml(t("common.retry"))}</button></div>`;
+      }
+    }
+  }
+
+  function choosePlan(planId) {
+    if (!state.user) {
+      try { sessionStorage.setItem("chashm_pending_plan", planId); } catch (e) { /* ignore */ }
+      openAuth("register");
+      return;
+    }
+    try { sessionStorage.setItem("chashm_pending_plan", planId); } catch (e) { /* ignore */ }
+    location.href = "/app#plans";
+  }
+
+  /* ------------------------------------------------------------------ auth */
+  function pwField(id, autocomplete) {
+    return `<div class="pw-wrap">
+      <input class="input" id="${id}" name="${id}" type="password" autocomplete="${autocomplete}" required>
+      <button type="button" class="pw-toggle" data-pw-toggle="${id}" aria-label="${escapeHtml(t("auth.showPw"))}">${icon("eye")}</button>
+    </div>`;
+  }
+
+  function authFormHtml(mode) {
+    const isLogin = mode === "login";
+    return `<form id="authForm" novalidate>
+      <div class="form-error" id="authError" hidden></div>
+      <div class="stack mt-1">
+        ${isLogin ? `
+          <div class="field">
+            <label for="identifier">${escapeHtml(t("auth.identifier"))}</label>
+            <input class="input" id="identifier" name="identifier" type="text" autocomplete="username" placeholder="${escapeHtml(t("auth.identifierPh"))}" required>
+          </div>
+          <div class="field">
+            <label for="password">${escapeHtml(t("common.password"))}</label>
+            ${pwField("password", "current-password")}
+          </div>
+          <label class="switch" style="font-weight:600"><input type="checkbox" id="remember" name="remember"><span>${escapeHtml(t("auth.remember"))}</span></label>
+        ` : `
+          <div class="field">
+            <label for="username">${escapeHtml(t("common.username"))}</label>
+            <input class="input ltr" id="username" name="username" type="text" autocomplete="username" placeholder="${escapeHtml(t("auth.usernamePh"))}" maxlength="32" required>
+          </div>
+          <div class="field">
+            <label for="email">${escapeHtml(t("common.email"))} <span class="muted">(${escapeHtml(t("common.optional"))})</span></label>
+            <input class="input ltr" id="email" name="email" type="email" autocomplete="email" placeholder="${escapeHtml(t("auth.emailPh"))}">
+            <span class="hint">${escapeHtml(t("auth.emailOptional"))}</span>
+          </div>
+          <div class="field">
+            <label for="password">${escapeHtml(t("common.password"))}</label>
+            ${pwField("password", "new-password")}
+            <span class="hint">${escapeHtml(t("auth.pwHint"))}</span>
+          </div>
+          <div class="field">
+            <label for="password2">${escapeHtml(t("auth.passwordPh2"))}</label>
+            ${pwField("password2", "new-password")}
+          </div>
+        `}
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="authSubmit">
+          ${icon(isLogin ? "login" : "sparkles")}<span>${escapeHtml(isLogin ? t("auth.loginBtn") : t("auth.registerBtn"))}</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm btn-block" id="authSwitch">
+          ${escapeHtml(isLogin ? t("auth.toRegister") : t("auth.toLogin"))}
+        </button>
+        ${isLogin ? "" : `<p class="hint center mb-0">${escapeHtml(t("auth.agree"))}</p>`}
+      </div>
+    </form>`;
+  }
+
+  function openAuth(mode) {
+    currentAuthMode = mode === "register" ? "register" : "login";
+    const m = openModal({
+      title: currentAuthMode === "login" ? t("auth.loginTitle") : t("auth.registerTitle"),
+      html: `<p class="muted small" style="margin-top:-.6rem">${escapeHtml(currentAuthMode === "login" ? t("auth.loginLead") : t("auth.registerLead"))}</p>
+        <div class="tabs" role="tablist">
+          <button type="button" data-auth-tab="login" class="${currentAuthMode === "login" ? "active" : ""}">${escapeHtml(t("auth.tabLogin"))}</button>
+          <button type="button" data-auth-tab="register" class="${currentAuthMode === "register" ? "active" : ""}">${escapeHtml(t("auth.tabRegister"))}</button>
+        </div>
+        ${authFormHtml(currentAuthMode)}`,
+      onMount: ({ root, close }) => {
+        root.querySelectorAll("[data-auth-tab]").forEach((btn) => btn.addEventListener("click", () => { close(); openAuth(btn.getAttribute("data-auth-tab")); }));
+        root.querySelectorAll("[data-pw-toggle]").forEach((btn) => btn.addEventListener("click", () => {
+          const input = root.querySelector("#" + btn.getAttribute("data-pw-toggle"));
+          if (!input) return;
+          input.type = input.type === "password" ? "text" : "password";
+          btn.classList.toggle("active");
+        }));
+        const form = root.querySelector("#authForm");
+        const errBox = root.querySelector("#authError");
+        const submit = root.querySelector("#authSubmit");
+        root.querySelector("#authSwitch").addEventListener("click", () => { close(); openAuth(currentAuthMode === "login" ? "register" : "login"); });
+        form.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          errBox.hidden = true;
+          const modeNow = currentAuthMode;
+          let body;
+          if (modeNow === "login") {
+            const identifier = root.querySelector("#identifier").value.trim();
+            const password = root.querySelector("#password").value;
+            if (!identifier || !password) { showAuthError(errBox, t("auth.needFields")); return; }
+            body = { identifier, password, remember: root.querySelector("#remember").checked };
+          } else {
+            const username = root.querySelector("#username").value.trim();
+            const email = root.querySelector("#email").value.trim();
+            const password = root.querySelector("#password").value;
+            const password2 = root.querySelector("#password2").value;
+            if (!username || !password) { showAuthError(errBox, t("common.required")); return; }
+            if (password !== password2) { showAuthError(errBox, t("auth.passwordMismatch")); return; }
+            body = { username, password };
+            if (email) body.email = email;
+          }
+          submit.disabled = true;
+          const original = submit.innerHTML;
+          submit.innerHTML = `<span class="spinner"></span><span>${escapeHtml(t("common.loading"))}</span>`;
+          try {
+            const res = await api(modeNow === "login" ? "/api/auth/login" : "/api/auth/register", { method: "POST", body, redirectOn401: false });
+            state.user = res.user; state.isAdmin = !!res.isAdmin; state.csrf = res.csrfToken || "";
+            toast(t(modeNow === "login" ? "auth.loginOk" : "auth.registerOk"), "ok");
+            close();
+            let pending = "";
+            try { pending = sessionStorage.getItem("chashm_pending_plan") || ""; } catch (e) { pending = ""; }
+            if (pending) location.href = "/app#plans";
+            else location.href = nextUrl();
+          } catch (err) {
+            showAuthError(errBox, errText(err));
+            submit.disabled = false;
+            submit.innerHTML = original;
+          }
+        });
+        const first = root.querySelector("input");
+        if (first) setTimeout(() => first.focus(), 60);
+      },
+    });
+    return m;
+  }
+
+  function showAuthError(box, message) {
+    box.textContent = message;
+    box.hidden = false;
+  }
+
+  /* ------------------------------------------------------------- listeners */
+  document.addEventListener("click", (e) => {
+    const authBtn = e.target.closest("[data-auth-open]");
+    if (authBtn) {
+      e.preventDefault();
+      if (authBtn.getAttribute("data-go-app") === "1" || state.user) { location.href = "/app"; return; }
+      openAuth(authBtn.getAttribute("data-auth-open"));
+      return;
+    }
+    const buy = e.target.closest("[data-plan-buy]");
+    if (buy) { e.preventDefault(); choosePlan(buy.getAttribute("data-plan-buy")); return; }
+    if (e.target.closest("[data-retry-plans]")) { loadPlans(); }
+  });
+
+  document.addEventListener("chashm:lang", () => { renderNav(); renderPlans(); });
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    year();
+    await refreshSession();
+    await loadPlans();
+    const hash = (location.hash || "").replace("#", "");
+    if (hash === "login" || hash === "register") {
+      if (!state.user) openAuth(hash);
+    }
+  });
+})();

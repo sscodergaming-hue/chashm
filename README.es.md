@@ -22,13 +22,21 @@
 
 Chashm es una herramienta local con estilo Google Lens para **Hyprland / Omarchy en Wayland**: una capa oscura a pantalla completa. Pulsa `SUPER + SHIFT + Z`, arrastra para seleccionar una región (o captura toda la pantalla / pega una imagen) y recibe una respuesta en streaming dentro de un panel de cristal esmerilado, usando **cualquier API de visión compatible con OpenAI** (GapGPT por defecto). Tu clave API se queda en tu equipo.
 
-> Estado: **v1.0 «Prime»** — verificado de forma estática y offscreen; no se lanzó la capa en vivo durante la preparación.
+> Estado: **v2.0** — cuentas, suscripciones, pagos aprobados por el administrador, panel web/PWA, modo cuenta en escritorio y versiones para Windows y Android. Verificado con pruebas de backend/frontend/empaquetado, pruebas Qt offscreen y servidores simulados locales; no se lanzó la capa en vivo, ni una API real ni un servidor de producción durante la preparación.
 
 ![Capa de selección](docs/preview-select.png)
 
 ![Panel de respuesta en persa (RTL)](docs/preview-result.png)
 
 *Arriba: selección de un gráfico con la lupa (interfaz en inglés). Abajo: respuesta en streaming con herramientas y botones rápidos (interfaz en persa RTL). Las capturas se generaron con los widgets reales; tu escritorio no se toca.*
+
+---
+
+## 🆕 Novedades en 2.0
+
+La versión 2.0 añade **cuentas Chashm** en un servidor propio: planes Free / Plus / Pro con cuotas semanales o mensuales, pago por transferencia de tarjeta a tarjeta con aprobación del administrador y subida de recibo, panel web bilingüe (`/app`), panel de administración (`/admin`), PWA y escritorio con el modo **Cuenta Chashm (suscripción)** junto a **Mi propia clave API (BYOK)**. También hay versiones para **Windows** (`Chashm.exe`) y **Android** (`Chashm-Android.apk`).
+
+> **Las suscripciones necesitan un servidor desplegado.** Guía: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Ninguna app incluye claves de IA ni datos de pago; BYOK sigue funcionando sin servidor.
 
 ---
 

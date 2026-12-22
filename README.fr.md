@@ -22,13 +22,21 @@
 
 Chashm est une surcouche locale de type Google Lens pour **Hyprland / Omarchy sur Wayland**. Appuyez sur `SUPER + SHIFT + Z`, sélectionnez une zone (ou prenez tout l'écran / collez une image), et une réponse en streaming apparaît dans un panneau en verre dépoli — via **n'importe quelle API de vision compatible OpenAI** (GapGPT par défaut). Votre clé API reste sur votre machine.
 
-> État : **v1.0 « Prime »** — vérifié statiquement et en mode offscreen ; la surcouche n'a pas été lancée en direct lors de la préparation de la version.
+> État : **v2.0** — comptes, abonnements, paiements approuvés par l'administrateur, panneau web/PWA, mode compte sur ordinateur et versions Windows et Android. Vérifié par des tests backend/frontend/packaging, des tests Qt offscreen et des serveurs factices locaux ; ni la surcouche en direct, ni une API réelle, ni un serveur de production n'ont été lancés lors de la préparation.
 
 ![Écran de sélection](docs/preview-select.png)
 
 ![Panneau de réponse en persan (RTL)](docs/preview-result.png)
 
 *Première image : sélection d'un graphique avec la loupe (interface anglaise). Deuxième : réponse en streaming avec outils et boutons rapides (interface persane RTL). Les aperçus sont générés à partir des vrais widgets ; votre bureau n'est pas touché.*
+
+---
+
+## 🆕 Nouveautés de la version 2.0
+
+La version 2.0 ajoute des **comptes Chashm** sur un serveur auto-hébergé : formules Free / Plus / Pro avec quotas hebdomadaires ou mensuels, paiement par virement de carte à carte approuvé par l'administrateur avec envoi du reçu, panneau web bilingue (`/app`), panneau d'administration (`/admin`), PWA, et bureau avec le mode **Compte Chashm (abonnement)** en plus de **Ma propre clé API (BYOK)**. Des versions **Windows** (`Chashm.exe`) et **Android** (`Chashm-Android.apk`) sont également disponibles.
+
+> **Les abonnements nécessitent un serveur déployé.** Guide : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Aucune application n'embarque de clé IA ni de données de paiement ; le mode BYOK fonctionne toujours sans serveur.
 
 ---
 

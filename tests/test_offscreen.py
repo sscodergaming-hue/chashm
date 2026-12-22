@@ -13,10 +13,12 @@ Requires PySide6, the same dependency as the app itself.
 """
 import json
 import os
+import socket
 import stat
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -373,6 +375,272 @@ def check_answer_panel():
     print("answer panel tools/RTL/retry/save: OK")
 
 
+class ServiceMockHandler(BaseHTTPRequestHandler):
+    """Mock Chashm account server for login + quota-enforced chat tests."""
+
+    def log_message(self, *args):
+        pass
+
+    def _json(self, code, obj):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _auth(self):
+        return self.headers.get("Authorization") == "Bearer tok-123"
+
+    def do_GET(self):
+        if self.path == "/api/me":
+            if not self._auth():
+                self._json(401, {"error": "Your session has expired.", "code": "session_expired"})
+                return
+            self._json(200, {
+                "user": {"id": 1, "username": "sara", "plan": "plus"},
+                "quota": {"plan_id": "plus", "quota_limit": 50, "quota_used": 3, "quota_remaining": 47},
+                "isAdmin": False,
+            })
+            return
+        self._json(404, {"error": "not found"})
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length).decode("utf-8")
+        try:
+            data = json.loads(raw) if raw else {}
+        except Exception:
+            data = {}
+        if self.path == "/api/auth/token":
+            if data.get("identifier") == "sara" and data.get("password") == "pass1234":
+                self._json(200, {
+                    "token": "tok-123",
+                    "user": {"id": 1, "username": "sara", "plan": "plus"},
+                    "quota": {"plan_id": "plus", "quota_limit": 50, "quota_used": 3, "quota_remaining": 47},
+                    "isAdmin": False,
+                })
+            elif data.get("identifier") == "off":
+                self._json(403, {"error": "This account has been disabled. Contact support.",
+                                 "code": "account_disabled"})
+            elif data.get("identifier") == "spam":
+                self._json(429, {"error": "Too many attempts. Try again later.", "code": "too_many_attempts"})
+            else:
+                self._json(401, {"error": "Incorrect username/email or password.",
+                                 "code": "invalid_credentials"})
+            return
+        if self.path == "/api/auth/logout":
+            self._json(200 if self._auth() else 401, {"ok": True})
+            return
+        if self.path == "/api/chat":
+            if not self._auth():
+                self._json(401, {"error": "Your session has expired.", "code": "session_expired"})
+                return
+            msgs = data.get("messages") or []
+            last = json.dumps(msgs[-1] if msgs else {}, ensure_ascii=False)
+            if "QUOTA" in last:
+                self._json(402, {"error": "Your search quota is finished.", "code": "quota_exceeded"})
+                return
+            if "DISABLED" in last:
+                self._json(403, {"error": "disabled", "code": "account_disabled"})
+                return
+            if "BOOM" in last:
+                self._json(502, {"error": "AI service error: upstream down", "code": "upstream_error"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Connection", "close")
+            self.send_header("X-Chashm-Quota-Remaining", "46")
+            self.send_header("X-Chashm-Quota-Limit", "50")
+            self.send_header("X-Chashm-Plan", "plus")
+            self.send_header("X-Chashm-Model", "mock-pro")
+            self.end_headers()
+            for part in ("Hel", "lo"):
+                chunk = json.dumps({"choices": [{"delta": {"content": part}}]})
+                self.wfile.write(f"data: {chunk}\n\n".encode("utf-8"))
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+            self.close_connection = True
+            return
+        self._json(404, {"error": "not found"})
+
+
+def check_account_mode():
+    # --- config defaults & normalization
+    o.save_config({
+        "mode": "service", "serverUrl": "http://127.0.0.1:9999/", "token": "tok-123",
+        "account": {"username": "sara", "plan": "plus", "quota_remaining": 5, "quota_limit": 50},
+        "uiLang": "en", "answerLang": "auto",
+    })
+    cfg = o.load_config()
+    assert cfg["mode"] == "service" and cfg["serverUrl"] == "http://127.0.0.1:9999"
+    assert cfg["token"] == "tok-123" and cfg["account"]["username"] == "sara"
+    assert cfg["account"]["quota_remaining"] == 5 and cfg["account"]["quota_limit"] == 50
+    assert o.config_ready(cfg) is True
+    # An invalid server URL clears the token instead of sending it anywhere.
+    o.CONFIG_PATH.write_text(json.dumps({"mode": "service", "serverUrl": "ftp://bad", "token": "tok-123"}),
+                             encoding="utf-8")
+    cfg = o.load_config()
+    assert cfg["serverUrl"] == "" and cfg["token"] == "" and o.config_ready(cfg) is False
+    cfg = {"mode": "byok", "apiKey": "k", "model": "m"}
+    assert o.config_ready(cfg) is True
+    assert o.config_ready({"mode": "byok", "apiKey": "", "model": "m"}) is False
+    assert o.config_ready({"mode": "service", "serverUrl": "https://x.test", "token": ""}) is False
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ServiceMockHandler)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+    o.set_language("en", "auto")
+    try:
+        data = o.service_login(base, "sara", "pass1234")
+        assert data["token"] == "tok-123" and data["quota"]["quota_remaining"] == 47
+        me = o.service_me({"serverUrl": base, "token": "tok-123"})
+        assert me["user"]["username"] == "sara" and me["quota"]["plan_id"] == "plus"
+        for ident, expected in (
+            ("wrong", o.t("err_invalid_credentials")),
+            ("off", o.t("err_account_disabled")),
+            ("spam", o.t("err_too_many_attempts")),
+        ):
+            try:
+                o.service_login(base, ident, "x")
+                raise AssertionError("expected login failure")
+            except RuntimeError as exc:
+                assert str(exc) == expected, (ident, str(exc), expected)
+        try:
+            o.service_login("not a url", "a", "b")
+            raise AssertionError("expected invalid server")
+        except RuntimeError as exc:
+            assert str(exc) == o.t("status_server_invalid")
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        dead_port = sock.getsockname()[1]
+        sock.close()
+        try:
+            o.service_login(f"http://127.0.0.1:{dead_port}", "a", "b")
+            raise AssertionError("expected unreachable server")
+        except RuntimeError as exc:
+            assert "Could not reach the Chashm server" in str(exc), str(exc)
+
+        # --- streaming chat through the service with quota metadata
+        chunks, errors, metas = [], [], []
+        scfg = {"mode": "service", "serverUrl": base, "token": "tok-123"}
+        o.stream_chat(scfg, [{"role": "user", "content": "hi"}],
+                      chunks.append, errors.append, on_meta=metas.append)
+        assert "".join(chunks) == "Hello" and not errors, (chunks, errors)
+        assert metas == [{"plan_id": "plus", "model": "mock-pro",
+                          "quota_remaining": 46, "quota_limit": 50}], metas
+
+        def chat_err(text, cfg=None):
+            cs, es = [], []
+            o.stream_chat(cfg or scfg, [{"role": "user", "content": text}], cs.append, es.append)
+            return cs, es
+
+        _cs, es = chat_err("QUOTA")
+        assert es and (base + "/app#plans") in es[0] and "quota" in es[0].lower(), es
+        _cs, es = chat_err("DISABLED")
+        assert es == [o.t("err_account_disabled")], es
+        _cs, es = chat_err("BOOM")
+        assert es and "upstream down" in es[0] and "502" in es[0], es
+        _cs, es = chat_err("hi", {"mode": "service", "serverUrl": base, "token": "bad"})
+        assert es == [o.t("err_service_auth")], es
+        _cs, es = chat_err("hi", {"mode": "service", "serverUrl": f"http://127.0.0.1:{dead_port}",
+                                  "token": "tok-123"})
+        assert es and "Could not reach the Chashm server" in es[0], es
+        assert o.service_logout({"serverUrl": base, "token": "tok-123"}) is True
+        assert o.service_logout({"serverUrl": base, "token": "bad"}) is False
+
+        # --- settings dialog: switch to service mode, sign in, save, sign out
+        o.CONFIG_PATH.unlink()
+        o.set_language("en", "auto")
+        dlg = o.SettingsDialog()
+        assert dlg._current_mode() == "byok"
+        assert not dlg.byokBox.isHidden() and dlg.serviceBox.isHidden()
+        dlg.mode.setCurrentIndex(dlg.mode.findData("service"))
+        assert dlg.byokBox.isHidden() and not dlg.serviceBox.isHidden()
+        dlg.serverUrl.setText(base)
+        dlg.identifier.setText("sara")
+        dlg.password.setText("pass1234")
+        dlg._service_login()
+        deadline = time.time() + 5
+        while dlg._login_worker is not None and time.time() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        assert dlg._login_worker is None
+        saved = o.load_config()
+        assert saved["mode"] == "service" and saved["token"] == "tok-123", saved
+        assert saved["account"]["username"] == "sara" and saved["account"]["quota_remaining"] == 47
+        assert "sara" in dlg.accountLabel.text() and "47" in dlg.quotaLabel.text()
+        assert "app#plans" in dlg.upgradeLabel.text() and not dlg.upgradeLabel.isHidden()
+        dlg.uiLang.setCurrentIndex(dlg.uiLang.findData("fa"))
+        dlg._save()
+        saved = o.load_config()
+        assert dlg._result is True and saved["mode"] == "service" and saved["uiLang"] == "fa", saved
+
+        dlg2 = o.SettingsDialog()
+        assert dlg2._current_mode() == "service"
+        assert "sara" in dlg2.accountLabel.text()
+        assert "app#plans" in dlg2.upgradeLabel.text()
+        dlg2.serverUrl.setText("https://other.example")
+        dlg2._save()
+        saved = o.load_config()
+        assert saved["token"] == "" and saved["account"]["username"] == "", saved
+        dlg2._service_logout()
+        assert o.t("service_not_logged_in") in dlg2.accountLabel.text()
+        # Sign-in failure keeps the dialog open with a localized error.
+        dlg2.serverUrl.setText(base)
+        dlg2.identifier.setText("wrong")
+        dlg2.password.setText("nope")
+        dlg2._service_login()
+        deadline = time.time() + 5
+        while dlg2._login_worker is not None and time.time() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        assert dlg2._login_worker is None
+        assert o.t("err_invalid_credentials") in dlg2.status.text()
+        assert o.load_config()["token"] == ""
+        dlg.reject()
+        dlg2.reject()
+        dlg.deleteLater()
+        dlg2.deleteLater()
+
+        # --- overlay header label & quota meta updates
+        o.set_language("en", "auto")
+        class StubOverlay:
+            _model_label = o.Overlay._model_label
+            _req_id = 7
+            worker = None
+            _quota_meta = {"plan_id": "plus", "quota_remaining": 46, "quota_limit": 50, "model": "mock-pro"}
+            cfg = {"mode": "service",
+                   "account": {"username": "sara", "plan": "plus", "quota_remaining": 47, "quota_limit": 50}}
+            panel = None
+
+        class StubPanel:
+            def __init__(self):
+                self.label = ""
+
+            def set_model(self, name):
+                self.label = name
+
+        stub = StubOverlay()
+        label = stub._model_label(stub.cfg)
+        assert "@sara" in label and "Plus" in label and "46/50" in label and "mock-pro" in label, label
+        stub.panel = StubPanel()
+        worker = object()
+        stub.worker = worker
+        o.Overlay._on_meta(stub, 7, worker,
+                           {"plan_id": "pro", "quota_remaining": 99, "quota_limit": 120, "model": "pro-m"})
+        assert stub.cfg["account"]["plan"] == "pro" and stub.cfg["account"]["quota_remaining"] == 99
+        assert "Pro" in stub.panel.label and "99/120" in stub.panel.label, stub.panel.label
+        # A stale worker response is ignored.
+        o.Overlay._on_meta(stub, 6, worker, {"plan_id": "free", "quota_remaining": 0, "quota_limit": 2})
+        assert stub.cfg["account"]["plan"] == "pro"
+    finally:
+        server.shutdown()
+        server.server_close()
+    print("account/service mode, quota streaming & settings sign-in (mock HTTP): OK")
+
+
 def check_overlay_logic():
     o.set_language("fa", "auto")
 
@@ -417,6 +685,7 @@ if __name__ == "__main__":
         check_streaming()
         check_settings_dialog()
         check_answer_panel()
+        check_account_mode()
         check_overlay_logic()
         print(f"\nALL TESTS PASSED — {len(o.LANGS)} answer languages, {len(o.UI_LANGS)} UI languages")
     finally:

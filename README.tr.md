@@ -22,13 +22,21 @@
 
 Chashm, **Wayland üzerinde Hyprland / Omarchy** için Google Lens tarzı, yerel öncelikli bir kaplamadır. `SUPER + SHIFT + Z` tuşlarına bas, bir bölge seç (ya da tüm ekranı al / panodaki görseli yapıştır); yanıt buzlu cam panelde kelime kelime görünür — **OpenAI uyumlu herhangi bir görüntü API'si** ile (varsayılan GapGPT). API anahtarın yalnızca bilgisayarında kalır.
 
-> Durum: **v1.0 «Prime»** — statik ve offscreen (ekran dışı) testlerle doğrulandı; sürüm hazırlanırken kaplama canlı olarak başlatılmadı.
+> Durum: **v2.0** — hesaplar, abonelikler, yönetici onaylı ödemeler, web paneli/PWA, masaüstünde hesap modu ve Windows/Android sürümleri. Backend/frontend/paketleme testleri, offscreen Qt testleri ve yerel sahte sunucularla doğrulandı; sürüm hazırlanırken kaplama canlı olarak, gerçek bir API veya üretim sunucusu çalıştırılmadı.
 
 ![Seçim kaplaması](docs/preview-select.png)
 
 ![Farsça (RTL) yanıt paneli](docs/preview-result.png)
 
 *Birinci görsel: büyüteçle grafik seçimi (İngilizce arayüz). İkinci: araçlar ve hızlı düğmelerle akışlı yanıt (Farsça RTL arayüz). Önizlemeler gerçek bileşenlerden ekran dışında oluşturuldu; masaüstüne dokunulmaz.*
+
+---
+
+## 🆕 2.0'da yenilikler
+
+Sürüm 2.0, kendi barındırdığınız sunucuda **Chashm hesapları** ekler: haftalık veya aylık kotalı Free / Plus / Pro planları, yönetici onaylı karttan karta ödeme ve fiş yükleme, iki dilli web paneli (`/app`), yönetim paneli (`/admin`), PWA ve masaüstünde **Kendi API anahtarım (BYOK)** yanında **Chashm hesabı (abonelik)** modu. Ayrıca **Windows** (`Chashm.exe`) ve **Android** (`Chashm-Android.apk`) sürümleri de var.
+
+> **Abonelikler için dağıtılmış bir sunucu gerekir.** Kılavuz: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Hiçbir uygulama yapay zekâ anahtarı veya ödeme bilgisi içermez; BYOK sunucusuz çalışmaya devam eder.
 
 ---
 

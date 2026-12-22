@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.chashm.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.chashm.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 20000
+        versionName "2.0.0"
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+        release {
+            // The CI release APK is signed with the standard Android debug key so
+            // it can be sideloaded directly. Replace this with your own keystore
+            // before publishing on Google Play.
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The wrapper deliberately uses only the Android framework (no AndroidX /
+// Google Play dependencies), so the APK stays tiny and builds offline once
+// the Android SDK and Gradle are available.

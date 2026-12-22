@@ -1,0 +1,16 @@
+# Caddy reverse proxy example for Chashm.
+# Replace chashm.example.com with your domain, then run: caddy reload
+# Caddy obtains and renews a free TLS certificate automatically.
+#
+# In .env set CHASHM_BEHIND_PROXY=1 and restart the container.
+chashm.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8787 {
+        # Streaming AI answers use Server-Sent Events; disable response buffering.
+        flush_interval -1
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+    }
+}

@@ -22,13 +22,21 @@
 
 Chashm 是一款面向 **Wayland 上的 Hyprland / Omarchy** 的本地优先、类似 Google Lens 的全屏浮层。按 `SUPER + SHIFT + Z`，框选屏幕区域（或截取整个屏幕 / 粘贴剪贴板图片），回答就会以流式方式显示在磨砂玻璃面板中——支持**任何兼容 OpenAI 的视觉 API**（默认 GapGPT）。API 密钥只保存在你的电脑上。
 
-> 状态：**v1.0「Prime」**——已通过静态检查和离屏（offscreen）测试；准备发布期间没有实际启动浮层。
+> 状态：**v2.0**——新增账户、订阅、管理员审核付款、网页版面板/PWA、桌面端账户模式以及 Windows 和 Android 版本。已通过后端/前端/打包测试、离屏 Qt 测试和本地模拟服务器验证；准备发布期间未实际启动浮层、真实 API 或生产服务器。
 
 ![框选浮层](docs/preview-select.png)
 
 ![波斯语（RTL）回答面板](docs/preview-result.png)
 
 *第一张：用放大镜框选图表（英文界面）。第二张：带工具按钮和快捷按钮的流式回答（波斯语 RTL 界面）。预览图由真实控件离屏渲染，不会触碰你的桌面。*
+
+---
+
+## 🆕 2.0 新功能
+
+2.0 版新增基于自托管服务器的 **Chashm 账户**：免费 / Plus / Pro 套餐（按周或按月配额）、管理员审核的银行卡转账付款与回执上传、双语网页面板（`/app`）、管理面板（`/admin`）、PWA，以及桌面端在 **自带 API 密钥（BYOK）** 之外新增的 **Chashm 账户（订阅）** 模式。同时提供 **Windows**（`Chashm.exe`）和 **Android**（`Chashm-Android.apk`）版本。
+
+> **订阅功能需要部署服务器。** 指南：[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md)。应用不包含任何 AI 密钥或支付信息；BYOK 模式无需服务器即可继续使用。
 
 ---
 

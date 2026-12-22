@@ -1,0 +1,368 @@
+package com.chashm.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.Toast;
+
+/**
+ * Chashm for Android — a thin, dependency-free WebView shell around a
+ * self-hosted Chashm server. The first launch asks for the server URL; the
+ * server's PWA-style web app then provides login, the AI lens, payments and
+ * the admin panel.
+ */
+public class MainActivity extends Activity {
+    private static final String PREFS = "chashm";
+    private static final String KEY_SERVER = "server_url";
+    private static final int FILE_CHOOSER_REQUEST = 1001;
+
+    private WebView webView;
+    private ProgressBar progress;
+    private SharedPreferences prefs;
+    private String allowedHost = "";
+    private ValueCallback<Uri[]> filePathCallback;
+    private AlertDialog errorDialog;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        setContentView(R.layout.activity_main);
+
+        webView = findViewById(R.id.webview);
+        progress = findViewById(R.id.progress);
+        configureWebView();
+
+        String saved = prefs.getString(KEY_SERVER, "");
+        if (saved == null || saved.isEmpty()) {
+            showSetupDialog(false);
+        } else {
+            loadServer(saved);
+        }
+    }
+
+    private void configureWebView() {
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setUserAgentString(s.getUserAgentString() + " ChashmAndroid/2.0");
+
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(webView, false);
+
+        webView.setBackgroundColor(0xFF050907);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleUrl(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUrl(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                progress.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                progress.setVisibility(View.GONE);
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request != null && request.isForMainFrame()) {
+                    showConnectionError();
+                }
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                showConnectionError();
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                progress.setProgress(newProgress);
+                progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                try {
+                    startActivityForResult(
+                            Intent.createChooser(intent, getString(R.string.pick_image)),
+                            FILE_CHOOSER_REQUEST);
+                    return true;
+                } catch (ActivityNotFoundException exc) {
+                    filePathCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, R.string.pick_image_missing, Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
+        });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                openExternal(Uri.parse(url));
+            }
+        });
+    }
+
+    private boolean handleUrl(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return true;
+        }
+        scheme = scheme.toLowerCase();
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            String host = uri.getHost();
+            if (host != null && host.equalsIgnoreCase(allowedHost)) {
+                return false;
+            }
+            openExternal(uri);
+            return true;
+        }
+        if ("about".equals(scheme) || "blob".equals(scheme) || "data".equals(scheme)) {
+            return false;
+        }
+        openExternal(uri);
+        return true;
+    }
+
+    private void openExternal(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (ActivityNotFoundException exc) {
+            Toast.makeText(this, R.string.no_app_for_link, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String normalizeServer(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.isEmpty()) {
+            return null;
+        }
+        if (!value.matches("(?i)^https?://.*")) {
+            value = "https://" + value;
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        try {
+            Uri uri = Uri.parse(value);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null || host.isEmpty()) {
+                return null;
+            }
+            scheme = scheme.toLowerCase();
+            if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                return null;
+            }
+            return value;
+        } catch (Exception exc) {
+            return null;
+        }
+    }
+
+    private void loadServer(String url) {
+        String normalized = normalizeServer(url);
+        if (normalized == null) {
+            showSetupDialog(false);
+            return;
+        }
+        Uri uri = Uri.parse(normalized);
+        allowedHost = uri.getHost() == null ? "" : uri.getHost();
+        if (errorDialog != null && errorDialog.isShowing()) {
+            errorDialog.dismiss();
+        }
+        progress.setProgress(0);
+        progress.setVisibility(View.VISIBLE);
+        webView.loadUrl(normalized);
+    }
+
+    private void showSetupDialog(boolean allowCancel) {
+        if (isFinishing()) {
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint(R.string.setup_hint);
+        input.setSingleLine(true);
+        String saved = prefs.getString(KEY_SERVER, "");
+        input.setText(saved == null ? "" : saved);
+        input.setSelection(input.getText().length());
+
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.setup_title)
+                .setMessage(R.string.setup_message)
+                .setView(box)
+                .setCancelable(false)
+                .setPositiveButton(R.string.setup_save, null);
+        if (allowCancel) {
+            builder.setNegativeButton(R.string.action_cancel, (dialog, which) -> { });
+        } else {
+            builder.setNegativeButton(R.string.action_exit, (dialog, which) -> finish());
+        }
+        final AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String normalized = normalizeServer(input.getText().toString());
+                    if (normalized == null) {
+                        Toast.makeText(this, R.string.setup_invalid, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    prefs.edit().putString(KEY_SERVER, normalized).apply();
+                    dialog.dismiss();
+                    loadServer(normalized);
+                }));
+        dialog.show();
+        input.requestFocus();
+    }
+
+    private void showConnectionError() {
+        if (isFinishing() || (errorDialog != null && errorDialog.isShowing())) {
+            return;
+        }
+        progress.setVisibility(View.GONE);
+        final String saved = prefs.getString(KEY_SERVER, "");
+        errorDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.connection_title)
+                .setMessage(R.string.connection_message)
+                .setPositiveButton(R.string.action_retry, (dialog, which) -> loadServer(saved))
+                .setNeutralButton(R.string.action_change_server, (dialog, which) -> showSetupDialog(true))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.exit_title)
+                .setMessage(R.string.exit_message)
+                .setPositiveButton(R.string.action_exit, (dialog, which) -> finish())
+                .setNeutralButton(R.string.action_change_server, (dialog, which) -> showSetupDialog(true))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            if (filePathCallback == null) {
+                super.onActivityResult(requestCode, resultCode, data);
+                return;
+            }
+            Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (errorDialog != null && errorDialog.isShowing()) {
+            errorDialog.dismiss();
+        }
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
+        if (webView != null) {
+            webView.stopLoading();
+            webView.setWebChromeClient(null);
+            webView.setWebViewClient(new WebViewClient());
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

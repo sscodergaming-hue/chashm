@@ -1,7 +1,16 @@
 {
+  "mode": "byok",
   "baseUrl": "https://api.gapgpt.ir/v1",
   "apiKey": "sk-your-api-key-here",
   "model": "gpt-4o-mini",
+  "serverUrl": "",
+  "token": "",
+  "account": {
+    "username": "",
+    "plan": "free",
+    "quota_remaining": null,
+    "quota_limit": null
+  },
   "uiLang": "fa",
   "answerLang": "auto"
 }

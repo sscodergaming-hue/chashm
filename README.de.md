@@ -22,13 +22,21 @@
 
 Chashm ist ein lokales Overlay im Stil von Google Lens für **Hyprland / Omarchy unter Wayland**. Drücke `SUPER + SHIFT + Z`, ziehe einen Bereich auf (oder nimm den ganzen Bildschirm / füge ein Bild ein), und eine Streaming-Antwort erscheint in einem Milchglas-Panel — über **jede OpenAI-kompatible Vision-API** (standardmäßig GapGPT). Dein API-Schlüssel bleibt auf deinem Rechner.
 
-> Status: **v1.0 „Prime“** — statisch und offscreen getestet; das Overlay wurde bei der Vorbereitung des Releases nicht live gestartet.
+> Status: **v2.0** — Konten, Abonnements, admin-geprüfte Zahlungen, Web-Panel/PWA, Konto-Modus auf dem Desktop sowie Windows- und Android-Releases. Geprüft mit Backend-/Frontend-/Packaging-Tests, Offscreen-Qt-Tests und lokalen Mock-Servern; bei der Vorbereitung dieses Releases wurden weder das Overlay live noch eine echte API oder ein Produktionsserver gestartet.
 
 ![Auswahl-Overlay](docs/preview-select.png)
 
 ![Ergebnispanel auf Persisch (RTL)](docs/preview-result.png)
 
 *Erstes Bild: Diagramm mit der Lupe auswählen (englische Oberfläche). Zweites Bild: Streaming-Antwort mit Werkzeugen und Schnellaktionen (persische RTL-Oberfläche). Die Vorschauen wurden aus den echten Widgets gerendert; dein Desktop bleibt unberührt.*
+
+---
+
+## 🆕 Neu in 2.0
+
+Version 2.0 ergänzt **Chashm-Konten** auf einem selbst gehosteten Server: Tarife Free / Plus / Pro mit Wochen- oder Monatskontingenten, Karten-zu-Karte-Zahlung mit Admin-Freigabe und Beleg-Upload, ein zweisprachiges Web-Panel (`/app`), ein Admin-Panel (`/admin`), eine PWA sowie Desktop im Modus **Chashm-Konto (Abonnement)** neben **Eigener API-Schlüssel (BYOK)**. Es gibt jetzt auch Releases für **Windows** (`Chashm.exe`) und **Android** (`Chashm-Android.apk`).
+
+> **Abonnements brauchen einen bereitgestellten Server.** Anleitung: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md). Keine App enthält KI-Schlüssel oder Zahlungsdaten; BYOK funktioniert weiterhin ohne Server.
 
 ---
 

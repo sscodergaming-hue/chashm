@@ -17,6 +17,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from functools import lru_cache
@@ -35,7 +36,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog,
                                QWidget)
 
 CONFIG_PATH = Path.home() / ".config" / "lens-eye" / "config.json"
-RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 PID_PATH = RUNTIME_DIR / "lens-eye-overlay.pid"
 DEFAULT_BASE_URL = "https://api.gapgpt.ir/v1"
 
@@ -992,6 +993,544 @@ TRANSLATIONS.update({
     },
 })
 
+# Strings for the Chashm account / subscription (service) mode.
+_ACCOUNT_KEYS = {
+    "en": {
+        "mode_label": "Connection",
+        "mode_byok": "My own API key (BYOK)",
+        "mode_service": "Chashm account (subscription)",
+        "server_url_label": "Chashm server URL",
+        "service_account_label": "Account",
+        "service_identifier": "Username or email",
+        "service_password": "Password",
+        "service_login": "Sign in",
+        "service_logout": "Sign out",
+        "service_login_ok": "Signed in as {name}",
+        "service_quota": "Plan: {plan} · {remaining} of {limit} searches left",
+        "service_not_logged_in": "Not signed in to a Chashm server.",
+        "service_need_login": "Sign in to your Chashm account first.",
+        "status_server_invalid": "Invalid server URL.",
+        "status_logging_in": "Signing in…",
+        "err_service_auth": "Your session has expired. Open Settings and sign in again.",
+        "err_account_disabled": "This account has been disabled. Contact support.",
+        "err_quota_exceeded": "Your search quota is finished. Upgrade your plan in the Chashm panel: {url}",
+        "err_service_unreachable": "Could not reach the Chashm server: {err}",
+        "err_invalid_credentials": "Wrong username/email or password.",
+        "err_too_many_attempts": "Too many attempts. Please try again later.",
+        "err_login_failed": "Sign-in failed: {err}",
+        "upgrade_hint": "Manage your subscription and payments in the web panel: {url}",
+        "plan_free": "Free",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "fa": {
+        "mode_label": "روش اتصال",
+        "mode_byok": "کلید API خودم (BYOK)",
+        "mode_service": "حساب چشم (اشتراک)",
+        "server_url_label": "آدرس سرور چشم",
+        "service_account_label": "حساب کاربری",
+        "service_identifier": "نام کاربری یا ایمیل",
+        "service_password": "گذرواژه",
+        "service_login": "ورود",
+        "service_logout": "خروج",
+        "service_login_ok": "وارد شده به‌عنوان {name}",
+        "service_quota": "طرح: {plan} · {remaining} از {limit} جست‌وجو باقی مانده",
+        "service_not_logged_in": "به هیچ سرور چشمی وارد نشده‌اید.",
+        "service_need_login": "ابتدا وارد حساب چشم خود شوید.",
+        "status_server_invalid": "آدرس سرور نامعتبر است.",
+        "status_logging_in": "در حال ورود…",
+        "err_service_auth": "نشست شما منقضی شده است. تنظیمات را باز کنید و دوباره وارد شوید.",
+        "err_account_disabled": "این حساب غیرفعال شده است. با پشتیبانی تماس بگیرید.",
+        "err_quota_exceeded": "سهمیهٔ جست‌وجوی شما تمام شده است. طرح خود را در پنل چشم ارتقا دهید: {url}",
+        "err_service_unreachable": "اتصال به سرور چشم برقرار نشد: {err}",
+        "err_invalid_credentials": "نام کاربری/ایمیل یا گذرواژه نادرست است.",
+        "err_too_many_attempts": "تلاش‌های بیش از حد. لطفاً بعداً دوباره امتحان کنید.",
+        "err_login_failed": "ورود ناموفق بود: {err}",
+        "upgrade_hint": "اشتراک و پرداخت‌ها را در پنل وب مدیریت کنید: {url}",
+        "plan_free": "رایگان",
+        "plan_plus": "پلاس",
+        "plan_pro": "حرفه‌ای",
+    },
+    "ar": {
+        "mode_label": "طريقة الاتصال",
+        "mode_byok": "مفتاح API الخاص بي (BYOK)",
+        "mode_service": "حساب «چشم» (اشتراك)",
+        "server_url_label": "عنوان خادم «چشم»",
+        "service_account_label": "الحساب",
+        "service_identifier": "اسم المستخدم أو البريد الإلكتروني",
+        "service_password": "كلمة المرور",
+        "service_login": "تسجيل الدخول",
+        "service_logout": "تسجيل الخروج",
+        "service_login_ok": "تم تسجيل الدخول باسم {name}",
+        "service_quota": "الخطة: {plan} · بقي {remaining} من {limit} عمليات بحث",
+        "service_not_logged_in": "لم تسجّل الدخول إلى أي خادم «چشم».",
+        "service_need_login": "سجّل الدخول إلى حساب «چشم» أولاً.",
+        "status_server_invalid": "عنوان الخادم غير صالح.",
+        "status_logging_in": "جارٍ تسجيل الدخول…",
+        "err_service_auth": "انتهت صلاحية جلستك. افتح الإعدادات وسجّل الدخول مرة أخرى.",
+        "err_account_disabled": "تم تعطيل هذا الحساب. تواصل مع الدعم.",
+        "err_quota_exceeded": "انتهت حصة البحث لديك. قم بترقية خطتك في لوحة «چشم»: {url}",
+        "err_service_unreachable": "تعذّر الوصول إلى خادم «چشم»: {err}",
+        "err_invalid_credentials": "اسم المستخدم/البريد أو كلمة المرور غير صحيحة.",
+        "err_too_many_attempts": "محاولات كثيرة جداً. حاول مرة أخرى لاحقاً.",
+        "err_login_failed": "فشل تسجيل الدخول: {err}",
+        "upgrade_hint": "أدر اشتراكك ومدفوعاتك من لوحة الويب: {url}",
+        "plan_free": "مجاني",
+        "plan_plus": "بلس",
+        "plan_pro": "برو",
+    },
+    "tr": {
+        "mode_label": "Bağlantı",
+        "mode_byok": "Kendi API anahtarım (BYOK)",
+        "mode_service": "Chashm hesabı (abonelik)",
+        "server_url_label": "Chashm sunucu adresi",
+        "service_account_label": "Hesap",
+        "service_identifier": "Kullanıcı adı veya e-posta",
+        "service_password": "Parola",
+        "service_login": "Giriş yap",
+        "service_logout": "Çıkış yap",
+        "service_login_ok": "{name} olarak giriş yapıldı",
+        "service_quota": "Plan: {plan} · {limit} aramadan {remaining} tanesi kaldı",
+        "service_not_logged_in": "Hiçbir Chashm sunucusuna giriş yapılmadı.",
+        "service_need_login": "Önce Chashm hesabınıza giriş yapın.",
+        "status_server_invalid": "Geçersiz sunucu adresi.",
+        "status_logging_in": "Giriş yapılıyor…",
+        "err_service_auth": "Oturumunuzun süresi doldu. Ayarları açıp yeniden giriş yapın.",
+        "err_account_disabled": "Bu hesap devre dışı bırakıldı. Destekle iletişime geçin.",
+        "err_quota_exceeded": "Arama kotanız doldu. Planınızı Chashm panelinden yükseltin: {url}",
+        "err_service_unreachable": "Chashm sunucusuna ulaşılamadı: {err}",
+        "err_invalid_credentials": "Kullanıcı adı/e-posta veya parola yanlış.",
+        "err_too_many_attempts": "Çok fazla deneme. Lütfen daha sonra tekrar deneyin.",
+        "err_login_failed": "Giriş başarısız: {err}",
+        "upgrade_hint": "Aboneliğinizi ve ödemelerinizi web panelinden yönetin: {url}",
+        "plan_free": "Ücretsiz",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "ru": {
+        "mode_label": "Подключение",
+        "mode_byok": "Свой API-ключ (BYOK)",
+        "mode_service": "Аккаунт Chashm (подписка)",
+        "server_url_label": "Адрес сервера Chashm",
+        "service_account_label": "Аккаунт",
+        "service_identifier": "Имя пользователя или эл. почта",
+        "service_password": "Пароль",
+        "service_login": "Войти",
+        "service_logout": "Выйти",
+        "service_login_ok": "Вы вошли как {name}",
+        "service_quota": "Тариф: {plan} · осталось {remaining} из {limit} поисков",
+        "service_not_logged_in": "Вход на сервер Chashm не выполнен.",
+        "service_need_login": "Сначала войдите в аккаунт Chashm.",
+        "status_server_invalid": "Неверный адрес сервера.",
+        "status_logging_in": "Вход…",
+        "err_service_auth": "Сессия истекла. Откройте настройки и войдите снова.",
+        "err_account_disabled": "Аккаунт отключён. Обратитесь в поддержку.",
+        "err_quota_exceeded": "Лимит поисков исчерпан. Повысьте тариф в панели Chashm: {url}",
+        "err_service_unreachable": "Не удалось связаться с сервером Chashm: {err}",
+        "err_invalid_credentials": "Неверное имя пользователя/почта или пароль.",
+        "err_too_many_attempts": "Слишком много попыток. Повторите позже.",
+        "err_login_failed": "Ошибка входа: {err}",
+        "upgrade_hint": "Управляйте подпиской и платежами в веб-панели: {url}",
+        "plan_free": "Бесплатный",
+        "plan_plus": "Плюс",
+        "plan_pro": "Про",
+    },
+    "zh": {
+        "mode_label": "连接方式",
+        "mode_byok": "自己的 API 密钥（BYOK）",
+        "mode_service": "Chashm 账户（订阅）",
+        "server_url_label": "Chashm 服务器地址",
+        "service_account_label": "账户",
+        "service_identifier": "用户名或邮箱",
+        "service_password": "密码",
+        "service_login": "登录",
+        "service_logout": "退出登录",
+        "service_login_ok": "已登录为 {name}",
+        "service_quota": "套餐：{plan} · 剩余 {remaining}/{limit} 次搜索",
+        "service_not_logged_in": "尚未登录任何 Chashm 服务器。",
+        "service_need_login": "请先登录您的 Chashm 账户。",
+        "status_server_invalid": "服务器地址无效。",
+        "status_logging_in": "正在登录…",
+        "err_service_auth": "会话已过期。请打开设置并重新登录。",
+        "err_account_disabled": "此账户已被停用。请联系客服。",
+        "err_quota_exceeded": "搜索额度已用完。请在 Chashm 面板升级套餐：{url}",
+        "err_service_unreachable": "无法连接 Chashm 服务器：{err}",
+        "err_invalid_credentials": "用户名/邮箱或密码错误。",
+        "err_too_many_attempts": "尝试次数过多。请稍后再试。",
+        "err_login_failed": "登录失败：{err}",
+        "upgrade_hint": "在网页面板管理订阅和付款：{url}",
+        "plan_free": "免费",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "ja": {
+        "mode_label": "接続方法",
+        "mode_byok": "自分の API キー（BYOK）",
+        "mode_service": "Chashm アカウント（サブスクリプション）",
+        "server_url_label": "Chashm サーバー URL",
+        "service_account_label": "アカウント",
+        "service_identifier": "ユーザー名またはメールアドレス",
+        "service_password": "パスワード",
+        "service_login": "ログイン",
+        "service_logout": "ログアウト",
+        "service_login_ok": "{name} としてログイン中",
+        "service_quota": "プラン：{plan} · 検索残り {remaining}/{limit} 回",
+        "service_not_logged_in": "Chashm サーバーにログインしていません。",
+        "service_need_login": "先に Chashm アカウントにログインしてください。",
+        "status_server_invalid": "サーバー URL が無効です。",
+        "status_logging_in": "ログイン中…",
+        "err_service_auth": "セッションの有効期限が切れました。設定を開いて再度ログインしてください。",
+        "err_account_disabled": "このアカウントは無効になっています。サポートに連絡してください。",
+        "err_quota_exceeded": "検索上限に達しました。Chashm パネルでプランをアップグレードしてください：{url}",
+        "err_service_unreachable": "Chashm サーバーに接続できませんでした：{err}",
+        "err_invalid_credentials": "ユーザー名／メールまたはパスワードが正しくありません。",
+        "err_too_many_attempts": "試行回数が多すぎます。しばらくしてから再度お試しください。",
+        "err_login_failed": "ログインに失敗しました：{err}",
+        "upgrade_hint": "サブスクリプションと支払いはウェブパネルで管理できます：{url}",
+        "plan_free": "無料",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "ko": {
+        "mode_label": "연결 방식",
+        "mode_byok": "내 API 키 (BYOK)",
+        "mode_service": "Chashm 계정 (구독)",
+        "server_url_label": "Chashm 서버 주소",
+        "service_account_label": "계정",
+        "service_identifier": "사용자 이름 또는 이메일",
+        "service_password": "비밀번호",
+        "service_login": "로그인",
+        "service_logout": "로그아웃",
+        "service_login_ok": "{name}(으)로 로그인됨",
+        "service_quota": "요금제: {plan} · 검색 {limit}회 중 {remaining}회 남음",
+        "service_not_logged_in": "Chashm 서버에 로그인하지 않았습니다.",
+        "service_need_login": "먼저 Chashm 계정에 로그인하세요.",
+        "status_server_invalid": "서버 주소가 잘못되었습니다.",
+        "status_logging_in": "로그인 중…",
+        "err_service_auth": "세션이 만료되었습니다. 설정을 열고 다시 로그인하세요.",
+        "err_account_disabled": "이 계정은 비활성화되었습니다. 고객 지원에 문의하세요.",
+        "err_quota_exceeded": "검색 할당량을 모두 사용했습니다. Chashm 패널에서 요금제를 업그레이드하세요: {url}",
+        "err_service_unreachable": "Chashm 서버에 연결할 수 없습니다: {err}",
+        "err_invalid_credentials": "사용자 이름/이메일 또는 비밀번호가 올바르지 않습니다.",
+        "err_too_many_attempts": "시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
+        "err_login_failed": "로그인 실패: {err}",
+        "upgrade_hint": "웹 패널에서 구독과 결제를 관리하세요: {url}",
+        "plan_free": "무료",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "es": {
+        "mode_label": "Conexión",
+        "mode_byok": "Mi propia clave API (BYOK)",
+        "mode_service": "Cuenta de Chashm (suscripción)",
+        "server_url_label": "URL del servidor Chashm",
+        "service_account_label": "Cuenta",
+        "service_identifier": "Usuario o correo electrónico",
+        "service_password": "Contraseña",
+        "service_login": "Iniciar sesión",
+        "service_logout": "Cerrar sesión",
+        "service_login_ok": "Sesión iniciada como {name}",
+        "service_quota": "Plan: {plan} · quedan {remaining} de {limit} búsquedas",
+        "service_not_logged_in": "No has iniciado sesión en ningún servidor Chashm.",
+        "service_need_login": "Primero inicia sesión en tu cuenta de Chashm.",
+        "status_server_invalid": "URL de servidor no válida.",
+        "status_logging_in": "Iniciando sesión…",
+        "err_service_auth": "Tu sesión ha caducado. Abre Ajustes e inicia sesión de nuevo.",
+        "err_account_disabled": "Esta cuenta está deshabilitada. Contacta con soporte.",
+        "err_quota_exceeded": "Se agotó tu cuota de búsquedas. Mejora tu plan en el panel de Chashm: {url}",
+        "err_service_unreachable": "No se pudo conectar con el servidor Chashm: {err}",
+        "err_invalid_credentials": "Usuario/correo o contraseña incorrectos.",
+        "err_too_many_attempts": "Demasiados intentos. Inténtalo de nuevo más tarde.",
+        "err_login_failed": "Error al iniciar sesión: {err}",
+        "upgrade_hint": "Gestiona tu suscripción y pagos en el panel web: {url}",
+        "plan_free": "Gratis",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "fr": {
+        "mode_label": "Connexion",
+        "mode_byok": "Ma propre clé API (BYOK)",
+        "mode_service": "Compte Chashm (abonnement)",
+        "server_url_label": "URL du serveur Chashm",
+        "service_account_label": "Compte",
+        "service_identifier": "Nom d'utilisateur ou e-mail",
+        "service_password": "Mot de passe",
+        "service_login": "Se connecter",
+        "service_logout": "Se déconnecter",
+        "service_login_ok": "Connecté en tant que {name}",
+        "service_quota": "Forfait : {plan} · {remaining} recherches restantes sur {limit}",
+        "service_not_logged_in": "Connectez-vous à un serveur Chashm.",
+        "service_need_login": "Connectez-vous d'abord à votre compte Chashm.",
+        "status_server_invalid": "URL du serveur invalide.",
+        "status_logging_in": "Connexion…",
+        "err_service_auth": "Votre session a expiré. Ouvrez les paramètres et reconnectez-vous.",
+        "err_account_disabled": "Ce compte est désactivé. Contactez le support.",
+        "err_quota_exceeded": "Votre quota de recherches est épuisé. Passez à un forfait supérieur dans le panneau Chashm : {url}",
+        "err_service_unreachable": "Impossible de joindre le serveur Chashm : {err}",
+        "err_invalid_credentials": "Nom d'utilisateur/e-mail ou mot de passe incorrect.",
+        "err_too_many_attempts": "Trop de tentatives. Réessayez plus tard.",
+        "err_login_failed": "Échec de la connexion : {err}",
+        "upgrade_hint": "Gérez votre abonnement et vos paiements dans le panneau web : {url}",
+        "plan_free": "Gratuit",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "de": {
+        "mode_label": "Verbindung",
+        "mode_byok": "Eigener API-Schlüssel (BYOK)",
+        "mode_service": "Chashm-Konto (Abonnement)",
+        "server_url_label": "Chashm-Server-URL",
+        "service_account_label": "Konto",
+        "service_identifier": "Benutzername oder E-Mail",
+        "service_password": "Passwort",
+        "service_login": "Anmelden",
+        "service_logout": "Abmelden",
+        "service_login_ok": "Angemeldet als {name}",
+        "service_quota": "Tarif: {plan} · {remaining} von {limit} Suchen übrig",
+        "service_not_logged_in": "Bei keinem Chashm-Server angemeldet.",
+        "service_need_login": "Melde dich zuerst bei deinem Chashm-Konto an.",
+        "status_server_invalid": "Ungültige Server-URL.",
+        "status_logging_in": "Anmeldung läuft…",
+        "err_service_auth": "Deine Sitzung ist abgelaufen. Öffne die Einstellungen und melde dich erneut an.",
+        "err_account_disabled": "Dieses Konto wurde deaktiviert. Wende dich an den Support.",
+        "err_quota_exceeded": "Dein Suchkontingent ist aufgebraucht. Plane dein Abo im Chashm-Panel hoch: {url}",
+        "err_service_unreachable": "Chashm-Server nicht erreichbar: {err}",
+        "err_invalid_credentials": "Benutzername/E-Mail oder Passwort ist falsch.",
+        "err_too_many_attempts": "Zu viele Versuche. Bitte versuche es später erneut.",
+        "err_login_failed": "Anmeldung fehlgeschlagen: {err}",
+        "upgrade_hint": "Verwalte Abo und Zahlungen im Webpanel: {url}",
+        "plan_free": "Kostenlos",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "it": {
+        "mode_label": "Connessione",
+        "mode_byok": "La mia chiave API (BYOK)",
+        "mode_service": "Account Chashm (abbonamento)",
+        "server_url_label": "URL del server Chashm",
+        "service_account_label": "Account",
+        "service_identifier": "Nome utente o email",
+        "service_password": "Password",
+        "service_login": "Accedi",
+        "service_logout": "Esci",
+        "service_login_ok": "Accesso come {name}",
+        "service_quota": "Piano: {plan} · {remaining} ricerche rimaste su {limit}",
+        "service_not_logged_in": "Non hai effettuato l'accesso a nessun server Chashm.",
+        "service_need_login": "Accedi prima al tuo account Chashm.",
+        "status_server_invalid": "URL del server non valido.",
+        "status_logging_in": "Accesso in corso…",
+        "err_service_auth": "La sessione è scaduta. Apri le impostazioni e accedi di nuovo.",
+        "err_account_disabled": "Questo account è disattivato. Contatta l'assistenza.",
+        "err_quota_exceeded": "Quota di ricerche esaurita. Passa a un piano superiore nel pannello Chashm: {url}",
+        "err_service_unreachable": "Impossibile raggiungere il server Chashm: {err}",
+        "err_invalid_credentials": "Nome utente/email o password errati.",
+        "err_too_many_attempts": "Troppi tentativi. Riprova più tardi.",
+        "err_login_failed": "Accesso non riuscito: {err}",
+        "upgrade_hint": "Gestisci abbonamento e pagamenti nel pannello web: {url}",
+        "plan_free": "Gratuito",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "pt": {
+        "mode_label": "Ligação",
+        "mode_byok": "A minha chave API (BYOK)",
+        "mode_service": "Conta Chashm (subscrição)",
+        "server_url_label": "URL do servidor Chashm",
+        "service_account_label": "Conta",
+        "service_identifier": "Utilizador ou e-mail",
+        "service_password": "Palavra-passe",
+        "service_login": "Iniciar sessão",
+        "service_logout": "Terminar sessão",
+        "service_login_ok": "Sessão iniciada como {name}",
+        "service_quota": "Plano: {plan} · restam {remaining} de {limit} pesquisas",
+        "service_not_logged_in": "Sem sessão iniciada em nenhum servidor Chashm.",
+        "service_need_login": "Inicie sessão na sua conta Chashm primeiro.",
+        "status_server_invalid": "URL do servidor inválido.",
+        "status_logging_in": "A iniciar sessão…",
+        "err_service_auth": "A sua sessão expirou. Abra as definições e inicie sessão novamente.",
+        "err_account_disabled": "Esta conta foi desativada. Contacte o suporte.",
+        "err_quota_exceeded": "A sua quota de pesquisas terminou. Faça upgrade do plano no painel Chashm: {url}",
+        "err_service_unreachable": "Não foi possível contactar o servidor Chashm: {err}",
+        "err_invalid_credentials": "Utilizador/e-mail ou palavra-passe incorretos.",
+        "err_too_many_attempts": "Demasiadas tentativas. Tente novamente mais tarde.",
+        "err_login_failed": "Falha ao iniciar sessão: {err}",
+        "upgrade_hint": "Gerir a subscrição e os pagamentos no painel web: {url}",
+        "plan_free": "Gratuito",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "hi": {
+        "mode_label": "कनेक्शन",
+        "mode_byok": "मेरी अपनी API कुंजी (BYOK)",
+        "mode_service": "Chashm खाता (सदस्यता)",
+        "server_url_label": "Chashm सर्वर URL",
+        "service_account_label": "खाता",
+        "service_identifier": "उपयोगकर्ता नाम या ईमेल",
+        "service_password": "पासवर्ड",
+        "service_login": "साइन इन करें",
+        "service_logout": "साइन आउट करें",
+        "service_login_ok": "{name} के रूप में साइन इन",
+        "service_quota": "प्लान: {plan} · {limit} में से {remaining} खोजें शेष",
+        "service_not_logged_in": "किसी Chashm सर्वर में साइन इन नहीं हैं।",
+        "service_need_login": "पहले अपने Chashm खाते में साइन इन करें।",
+        "status_server_invalid": "सर्वर URL अमान्य है।",
+        "status_logging_in": "साइन इन हो रहा है…",
+        "err_service_auth": "आपका सत्र समाप्त हो गया है। सेटिंग्स खोलें और फिर से साइन इन करें।",
+        "err_account_disabled": "यह खाता अक्षम कर दिया गया है। सहायता से संपर्क करें।",
+        "err_quota_exceeded": "आपकी खोज कोटा समाप्त हो गई है। Chashm पैनल में अपना प्लान अपग्रेड करें: {url}",
+        "err_service_unreachable": "Chashm सर्वर से संपर्क नहीं हो सका: {err}",
+        "err_invalid_credentials": "उपयोगकर्ता नाम/ईमेल या पासवर्ड गलत है।",
+        "err_too_many_attempts": "बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।",
+        "err_login_failed": "साइन इन विफल: {err}",
+        "upgrade_hint": "वेब पैनल में अपनी सदस्यता और भुगतान प्रबंधित करें: {url}",
+        "plan_free": "मुफ़्त",
+        "plan_plus": "प्लस",
+        "plan_pro": "प्रो",
+    },
+    "id": {
+        "mode_label": "Koneksi",
+        "mode_byok": "Kunci API saya sendiri (BYOK)",
+        "mode_service": "Akun Chashm (langganan)",
+        "server_url_label": "URL server Chashm",
+        "service_account_label": "Akun",
+        "service_identifier": "Nama pengguna atau email",
+        "service_password": "Kata sandi",
+        "service_login": "Masuk",
+        "service_logout": "Keluar",
+        "service_login_ok": "Masuk sebagai {name}",
+        "service_quota": "Paket: {plan} · tersisa {remaining} dari {limit} pencarian",
+        "service_not_logged_in": "Belum masuk ke server Chashm mana pun.",
+        "service_need_login": "Masuk ke akun Chashm Anda terlebih dahulu.",
+        "status_server_invalid": "URL server tidak valid.",
+        "status_logging_in": "Sedang masuk…",
+        "err_service_auth": "Sesi Anda telah berakhir. Buka Pengaturan dan masuk kembali.",
+        "err_account_disabled": "Akun ini dinonaktifkan. Hubungi dukungan.",
+        "err_quota_exceeded": "Kuota pencarian Anda habis. Tingkatkan paket Anda di panel Chashm: {url}",
+        "err_service_unreachable": "Tidak dapat menghubungi server Chashm: {err}",
+        "err_invalid_credentials": "Nama pengguna/email atau kata sandi salah.",
+        "err_too_many_attempts": "Terlalu banyak percobaan. Coba lagi nanti.",
+        "err_login_failed": "Gagal masuk: {err}",
+        "upgrade_hint": "Kelola langganan dan pembayaran Anda di panel web: {url}",
+        "plan_free": "Gratis",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "nl": {
+        "mode_label": "Verbinding",
+        "mode_byok": "Eigen API-sleutel (BYOK)",
+        "mode_service": "Chashm-account (abonnement)",
+        "server_url_label": "Chashm-server-URL",
+        "service_account_label": "Account",
+        "service_identifier": "Gebruikersnaam of e-mail",
+        "service_password": "Wachtwoord",
+        "service_login": "Inloggen",
+        "service_logout": "Uitloggen",
+        "service_login_ok": "Ingelogd als {name}",
+        "service_quota": "Abonnement: {plan} · {remaining} van {limit} zoekopdrachten over",
+        "service_not_logged_in": "Niet ingelogd op een Chashm-server.",
+        "service_need_login": "Log eerst in op je Chashm-account.",
+        "status_server_invalid": "Ongeldige server-URL.",
+        "status_logging_in": "Inloggen…",
+        "err_service_auth": "Je sessie is verlopen. Open Instellingen en log opnieuw in.",
+        "err_account_disabled": "Dit account is gedeactiveerd. Neem contact op met support.",
+        "err_quota_exceeded": "Je zoekquotum is op. Upgrade je abonnement in het Chashm-paneel: {url}",
+        "err_service_unreachable": "Kan de Chashm-server niet bereiken: {err}",
+        "err_invalid_credentials": "Gebruikersnaam/e-mail of wachtwoord is onjuist.",
+        "err_too_many_attempts": "Te veel pogingen. Probeer het later opnieuw.",
+        "err_login_failed": "Inloggen mislukt: {err}",
+        "upgrade_hint": "Beheer je abonnement en betalingen in het webpaneel: {url}",
+        "plan_free": "Gratis",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "uk": {
+        "mode_label": "Підключення",
+        "mode_byok": "Власний API-ключ (BYOK)",
+        "mode_service": "Обліковий запис Chashm (підписка)",
+        "server_url_label": "Адреса сервера Chashm",
+        "service_account_label": "Обліковий запис",
+        "service_identifier": "Ім'я користувача або ел. пошта",
+        "service_password": "Пароль",
+        "service_login": "Увійти",
+        "service_logout": "Вийти",
+        "service_login_ok": "Ви увійшли як {name}",
+        "service_quota": "Тариф: {plan} · залишилося {remaining} з {limit} пошуків",
+        "service_not_logged_in": "Вхід на сервер Chashm не виконано.",
+        "service_need_login": "Спершу увійдіть у свій обліковий запис Chashm.",
+        "status_server_invalid": "Недійсна адреса сервера.",
+        "status_logging_in": "Вхід…",
+        "err_service_auth": "Сеанс завершився. Відкрийте налаштування та увійдіть знову.",
+        "err_account_disabled": "Цей обліковий запис вимкнено. Зверніться до підтримки.",
+        "err_quota_exceeded": "Ліміт пошуків вичерпано. Підвищте тариф у панелі Chashm: {url}",
+        "err_service_unreachable": "Не вдалося зв'язатися із сервером Chashm: {err}",
+        "err_invalid_credentials": "Неправильне ім'я користувача/пошта або пароль.",
+        "err_too_many_attempts": "Забагато спроб. Повторіть пізніше.",
+        "err_login_failed": "Помилка входу: {err}",
+        "upgrade_hint": "Керуйте підпискою та платежами у веб-панелі: {url}",
+        "plan_free": "Безкоштовний",
+        "plan_plus": "Плюс",
+        "plan_pro": "Про",
+    },
+    "he": {
+        "mode_label": "חיבור",
+        "mode_byok": "מפתח ה-API שלי (BYOK)",
+        "mode_service": "חשבון Chashm (מנוי)",
+        "server_url_label": "כתובת שרת Chashm",
+        "service_account_label": "חשבון",
+        "service_identifier": "שם משתמש או דוא״ל",
+        "service_password": "סיסמה",
+        "service_login": "התחברות",
+        "service_logout": "התנתקות",
+        "service_login_ok": "מחובר בתור {name}",
+        "service_quota": "מסלול: {plan} · נותרו {remaining} מתוך {limit} חיפושים",
+        "service_not_logged_in": "לא מחובר לאף שרת Chashm.",
+        "service_need_login": "יש להתחבר תחילה לחשבון Chashm.",
+        "status_server_invalid": "כתובת השרת אינה תקינה.",
+        "status_logging_in": "מתחבר…",
+        "err_service_auth": "פג תוקף ההפעלה. פתחו את ההגדרות והתחברו שוב.",
+        "err_account_disabled": "חשבון זה הושבת. צרו קשר עם התמיכה.",
+        "err_quota_exceeded": "מכסת החיפושים שלך נגמרה. שדרגו את המסלול בפאנל Chashm: {url}",
+        "err_service_unreachable": "לא ניתן להגיע לשרת Chashm: {err}",
+        "err_invalid_credentials": "שם המשתמש/דוא״ל או הסיסמה שגויים.",
+        "err_too_many_attempts": "יותר מדי ניסיונות. נסו שוב מאוחר יותר.",
+        "err_login_failed": "ההתחברות נכשלה: {err}",
+        "upgrade_hint": "נהלו את המנוי והתשלומים בפאנל האינטרנטי: {url}",
+        "plan_free": "חינם",
+        "plan_plus": "Plus",
+        "plan_pro": "Pro",
+    },
+    "ur": {
+        "mode_label": "کنکشن",
+        "mode_byok": "میری اپنی API کلید (BYOK)",
+        "mode_service": "چشم اکاؤنٹ (سبسکرپشن)",
+        "server_url_label": "چشم سرور کا پتہ",
+        "service_account_label": "اکاؤنٹ",
+        "service_identifier": "صارف نام یا ای میل",
+        "service_password": "پاس ورڈ",
+        "service_login": "سائن اِن کریں",
+        "service_logout": "سائن آؤٹ کریں",
+        "service_login_ok": "{name} کے طور پر سائن اِن",
+        "service_quota": "پلان: {plan} · {limit} میں سے {remaining} تلاشیں باقی",
+        "service_not_logged_in": "کسی بھی چشم سرور میں سائن اِن نہیں ہیں۔",
+        "service_need_login": "پہلے اپنے چشم اکاؤنٹ میں سائن اِن کریں۔",
+        "status_server_invalid": "سرور کا پتہ درست نہیں ہے۔",
+        "status_logging_in": "سائن اِن ہو رہا ہے…",
+        "err_service_auth": "آپ کا سیشن ختم ہو گیا ہے۔ ترتیبات کھولیں اور دوبارہ سائن اِن کریں۔",
+        "err_account_disabled": "یہ اکاؤنٹ غیر فعال کر دیا گیا ہے۔ سپورٹ سے رابطہ کریں۔",
+        "err_quota_exceeded": "آپ کی تلاش کا کوٹہ ختم ہو گیا ہے۔ چشم پینل میں اپنا پلان اپ گریڈ کریں: {url}",
+        "err_service_unreachable": "چشم سرور سے رابطہ نہیں ہو سکا: {err}",
+        "err_invalid_credentials": "صارف نام/ای میل یا پاس ورڈ غلط ہے۔",
+        "err_too_many_attempts": "بہت زیادہ کوششیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
+        "err_login_failed": "سائن اِن ناکام: {err}",
+        "upgrade_hint": "ویب پینل میں اپنی سبسکرپشن اور ادائیگیاں منظم کریں: {url}",
+        "plan_free": "مفت",
+        "plan_plus": "پلس",
+        "plan_pro": "پرو",
+    },
+}
+for _code, _extra in _ACCOUNT_KEYS.items():
+    TRANSLATIONS[_code].update(_extra)
+
 
 def set_language(ui_code=None, answer_code=None) -> None:
     global UI_LANG, ANSWER_LANG
@@ -1110,12 +1649,38 @@ def load_config() -> dict:
     data.setdefault("apiKey", "")
     data.setdefault("uiLang", "fa")
     data.setdefault("answerLang", "auto")
+    data.setdefault("mode", "byok")
+    data.setdefault("serverUrl", "")
+    data.setdefault("token", "")
+    data.setdefault("account", {})
     if not isinstance(data.get("baseUrl"), str) or not data["baseUrl"].strip():
         data["baseUrl"] = DEFAULT_BASE_URL
     if not isinstance(data.get("model"), str):
         data["model"] = ""
     if not isinstance(data.get("apiKey"), str):
         data["apiKey"] = ""
+    if not isinstance(data.get("token"), str):
+        data["token"] = ""
+    if data.get("mode") not in ("byok", "service"):
+        data["mode"] = "byok"
+    if not isinstance(data.get("serverUrl"), str):
+        data["serverUrl"] = ""
+    data["serverUrl"] = data["serverUrl"].strip().rstrip("/")
+    if data["serverUrl"] and not valid_base_url(data["serverUrl"]):
+        data["serverUrl"] = ""
+        if data.get("mode") == "service":
+            data["token"] = ""
+    acct = data.get("account")
+    if not isinstance(acct, dict):
+        acct = {}
+    def _opt_int(value):
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+    data["account"] = {
+        "username": str(acct.get("username") or "")[:64],
+        "plan": str(acct.get("plan") or "free")[:16],
+        "quota_remaining": _opt_int(acct.get("quota_remaining")),
+        "quota_limit": _opt_int(acct.get("quota_limit")),
+    }
     if data.get("uiLang") not in UI_LANGS:
         data["uiLang"] = "fa"
     if data.get("answerLang") != "auto" and data.get("answerLang") not in LANG_BY_CODE:
@@ -1161,6 +1726,103 @@ def valid_base_url(base: str) -> bool:
     try:
         u = urlparse(base)
         return u.scheme in ("http", "https") and bool(u.hostname)
+    except Exception:
+        return False
+
+
+# --------------------------------------------------------------------------
+# Chashm account / subscription service helpers
+# --------------------------------------------------------------------------
+def config_ready(cfg: dict) -> bool:
+    if cfg.get("mode") == "service":
+        return valid_base_url(str(cfg.get("serverUrl") or "")) and bool(cfg.get("token"))
+    return bool(cfg.get("apiKey")) and bool(cfg.get("model"))
+
+
+def service_plan_label(plan_id: str) -> str:
+    pid = str(plan_id or "free")
+    key = "plan_" + pid
+    if key not in TRANSLATIONS.get("en", {}):
+        return pid
+    return t(key)
+
+
+def _api_json(base: str, method: str, path: str, token: str = "", payload=None, timeout: int = 20):
+    url = urlparse(base.rstrip("/") + path)
+    cls = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
+    conn = cls(url.hostname, url.port or (443 if url.scheme == "https" else 80), timeout=timeout)
+    try:
+        headers = {"Accept": "application/json", "User-Agent": "lens-eye/2.0"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        body = None
+        if payload is not None:
+            body = json.dumps(payload).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        target = url.path + (("?" + url.query) if url.query else "")
+        conn.request(method, target, body=body, headers=headers)
+        resp = conn.getresponse()
+        raw = resp.read().decode("utf-8", "replace")
+        try:
+            data = json.loads(raw) if raw.strip() else {}
+        except Exception:
+            data = {}
+        return resp.status, data if isinstance(data, dict) else {}, raw
+    finally:
+        conn.close()
+
+
+def service_login(server_url: str, identifier: str, password: str, remember: bool = True) -> dict:
+    base = str(server_url or "").strip().rstrip("/")
+    if not valid_base_url(base):
+        raise RuntimeError(t("status_server_invalid"))
+    try:
+        status, data, raw = _api_json(
+            base, "POST", "/api/auth/token",
+            payload={"identifier": identifier, "password": password, "remember": bool(remember)},
+        )
+    except Exception as exc:
+        raise RuntimeError(t("err_service_unreachable", err=exc))
+    if status == 200 and isinstance(data.get("token"), str) and data["token"]:
+        return data
+    code = str(data.get("code") or "")
+    if status == 401 or code == "invalid_credentials":
+        raise RuntimeError(t("err_invalid_credentials"))
+    if code == "account_disabled":
+        raise RuntimeError(t("err_account_disabled"))
+    if status == 429 or code == "too_many_attempts":
+        raise RuntimeError(t("err_too_many_attempts"))
+    detail = str(data.get("error") or _error_detail(raw) or f"HTTP {status}")
+    raise RuntimeError(t("err_login_failed", err=detail))
+
+
+def service_me(cfg: dict) -> dict:
+    base = str(cfg.get("serverUrl") or "").strip().rstrip("/")
+    token = str(cfg.get("token") or "").strip()
+    if not valid_base_url(base):
+        raise RuntimeError(t("status_server_invalid"))
+    try:
+        status, data, raw = _api_json(base, "GET", "/api/me", token=token, timeout=15)
+    except Exception as exc:
+        raise RuntimeError(t("err_service_unreachable", err=exc))
+    if status == 200:
+        return data
+    code = str(data.get("code") or "")
+    if status == 401:
+        raise RuntimeError(t("err_service_auth"))
+    if code == "account_disabled":
+        raise RuntimeError(t("err_account_disabled"))
+    raise RuntimeError(t("err_service_unreachable", err=str(data.get("error") or f"HTTP {status}")))
+
+
+def service_logout(cfg: dict) -> bool:
+    base = str(cfg.get("serverUrl") or "").strip().rstrip("/")
+    token = str(cfg.get("token") or "").strip()
+    if not valid_base_url(base) or not token:
+        return False
+    try:
+        status, _data, _raw = _api_json(base, "POST", "/api/auth/logout", token=token, timeout=8)
+        return 200 <= status < 300
     except Exception:
         return False
 
@@ -1292,7 +1954,116 @@ def _consume_sse(lines, on_chunk, on_error, stopped) -> None:
             on_chunk(piece)
 
 
-def stream_chat(cfg: dict, messages: list, on_chunk, on_error, stop_event=None) -> None:
+def stream_chat_service(cfg: dict, messages: list, on_chunk, on_error, stop_event=None, on_meta=None) -> None:
+    """Stream an answer through a Chashm server using the account's Bearer token."""
+    def stopped() -> bool:
+        return stop_event is not None and stop_event.is_set()
+
+    base = str(cfg.get("serverUrl") or "").strip().rstrip("/")
+    token = str(cfg.get("token") or "").strip()
+    if not valid_base_url(base):
+        on_error(t("status_server_invalid"))
+        return
+    if not token:
+        on_error(t("err_service_auth"))
+        return
+    conn = None
+    try:
+        url = urlparse(base + "/api/chat")
+        cls = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
+        conn = cls(url.hostname, url.port or (443 if url.scheme == "https" else 80), timeout=240)
+        target = url.path + (("?" + url.query) if url.query else "")
+        payload = {"messages": messages, "stream": True}
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+            "Authorization": "Bearer " + token,
+            "User-Agent": "lens-eye/2.0",
+        }
+        if stopped():
+            return
+        conn.request("POST", target, body=json.dumps(payload).encode("utf-8"), headers=headers)
+        resp = conn.getresponse()
+        if not (200 <= resp.status < 300):
+            raw = resp.read().decode("utf-8", "replace")
+            code = ""
+            try:
+                obj = json.loads(raw)
+                if isinstance(obj, dict):
+                    code = str(obj.get("code") or "")
+            except Exception:
+                pass
+            if resp.status == 401 or code in ("not_authenticated", "session_expired"):
+                on_error(t("err_service_auth"))
+            elif code == "account_disabled" or (resp.status == 403 and code == "account_disabled"):
+                on_error(t("err_account_disabled"))
+            elif resp.status == 402 or code == "quota_exceeded":
+                on_error(t("err_quota_exceeded", url=base + "/app#plans"))
+            elif resp.status == 429:
+                on_error(t("err_too_many_attempts"))
+            else:
+                detail = _error_detail(raw) if raw.strip() else f"HTTP {resp.status}"
+                on_error(f"HTTP {resp.status}: {detail}")
+            return
+        if on_meta is not None:
+            try:
+                rem = resp.getheader("X-Chashm-Quota-Remaining")
+                lim = resp.getheader("X-Chashm-Quota-Limit")
+                on_meta({
+                    "plan_id": resp.getheader("X-Chashm-Plan") or "",
+                    "model": resp.getheader("X-Chashm-Model") or "",
+                    "quota_remaining": int(rem) if rem is not None else None,
+                    "quota_limit": int(lim) if lim is not None else None,
+                })
+            except Exception:
+                pass
+        ctype = (resp.getheader("Content-Type") or "").lower()
+        if "text/event-stream" in ctype:
+            _consume_sse(resp, on_chunk, on_error, stopped)
+            return
+        raw = resp.read().decode("utf-8", "replace")
+        if stopped():
+            return
+        if raw.lstrip().startswith(("data:", "event:")):
+            _consume_sse(raw.splitlines(), on_chunk, on_error, stopped)
+            return
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            on_error(t("err_invalid_response") + " " + raw[:300])
+            return
+        if not isinstance(obj, dict):
+            on_error(t("err_invalid_response") + " " + raw[:300])
+            return
+        if obj.get("error"):
+            on_error(t("server_error_prefix") + _error_detail(raw))
+            return
+        try:
+            choices = obj.get("choices") or []
+            msg = choices[0].get("message") or {} if choices else {}
+            text = _content_text(msg.get("content"))
+        except Exception:
+            text = ""
+        if text and not stopped():
+            on_chunk(text)
+        elif not text:
+            on_error(t("err_empty"))
+    except Exception as exc:
+        if not stopped():
+            on_error(t("err_service_unreachable", err=exc))
+    finally:
+        try:
+            if conn is not None:
+                conn.close()
+        except Exception:
+            pass
+
+
+def stream_chat(cfg: dict, messages: list, on_chunk, on_error, stop_event=None, on_meta=None) -> None:
+    if cfg.get("mode") == "service":
+        stream_chat_service(cfg, messages, on_chunk, on_error, stop_event, on_meta)
+        return
+
     def stopped() -> bool:
         return stop_event is not None and stop_event.is_set()
 
@@ -1404,6 +2175,7 @@ class Worker(QObject):
     chunk = Signal(str)
     error = Signal(str)
     finished = Signal()
+    meta = Signal(dict)
 
     def __init__(self, cfg: dict, messages: list):
         super().__init__()
@@ -1420,12 +2192,34 @@ class Worker(QObject):
     def _run(self):
         try:
             if not self._stop.is_set():
-                stream_chat(self.cfg, self.messages, self.chunk.emit, self.error.emit, self._stop)
+                stream_chat(self.cfg, self.messages, self.chunk.emit, self.error.emit,
+                            self._stop, self.meta.emit)
         except Exception as exc:
             if not self._stop.is_set():
                 self.error.emit(t("err_unexpected", err=exc))
         finally:
             self.finished.emit()
+
+
+class LoginWorker(QObject):
+    """Runs a Chashm account sign-in off the UI thread."""
+    done = Signal(dict)
+    failed = Signal(str)
+
+    def __init__(self, server_url: str, identifier: str, password: str):
+        super().__init__()
+        self.server_url = server_url
+        self.identifier = identifier
+        self.password = password
+
+    def start(self):
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        try:
+            self.done.emit(service_login(self.server_url, self.identifier, self.password))
+        except Exception as exc:
+            self.failed.emit(str(exc))
 
 
 # --------------------------------------------------------------------------
@@ -1691,27 +2485,97 @@ class SettingsDialog(QDialog):
         self.hintLabel.setWordWrap(True)
         v.addWidget(self.hintLabel)
 
+        self.lblMode = self._label()
+        v.addWidget(self.lblMode)
+        self.mode = QComboBox()
+        v.addWidget(self.mode)
+        self._fill_mode_combo()
+        self.mode.currentIndexChanged.connect(self._mode_changed)
+
+        # --- BYOK section (own OpenAI-compatible API key)
+        self.byokBox = QWidget()
+        bv = QVBoxLayout(self.byokBox)
+        bv.setContentsMargins(0, 0, 0, 0)
+        bv.setSpacing(8)
         self.lblBase = self._label()
-        v.addWidget(self.lblBase)
+        bv.addWidget(self.lblBase)
         self.baseUrl = QLineEdit(cfg.get("baseUrl", DEFAULT_BASE_URL))
         self.baseUrl.setFont(mono_font(12))
-        v.addWidget(self.baseUrl)
+        bv.addWidget(self.baseUrl)
 
         self.lblKey = self._label()
-        v.addWidget(self.lblKey)
+        bv.addWidget(self.lblKey)
         self.apiKey = QLineEdit()
         self.apiKey.setEchoMode(QLineEdit.Password)
         self.apiKey.setFont(mono_font(12))
-        v.addWidget(self.apiKey)
+        bv.addWidget(self.apiKey)
 
         self.lblModel = self._label()
-        v.addWidget(self.lblModel)
+        bv.addWidget(self.lblModel)
         self.model = QComboBox()
         self.model.setEditable(True)
         self.model.lineEdit().setFont(mono_font(12))
         if cfg.get("model"):
             self.model.addItem(cfg["model"], cfg["model"])
-        v.addWidget(self.model)
+        bv.addWidget(self.model)
+
+        fetch_row = QHBoxLayout()
+        self.fetchBtn = QPushButton("")
+        self.fetchBtn.clicked.connect(lambda _=False: self._fetch())
+        fetch_row.addWidget(self.fetchBtn)
+        fetch_row.addStretch(1)
+        bv.addLayout(fetch_row)
+        v.addWidget(self.byokBox)
+
+        # --- Chashm account / subscription (service) section
+        self.serviceBox = QWidget()
+        sv = QVBoxLayout(self.serviceBox)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(8)
+        self.lblServer = self._label()
+        sv.addWidget(self.lblServer)
+        self.serverUrl = QLineEdit(cfg.get("serverUrl", ""))
+        self.serverUrl.setPlaceholderText("https://chashm.example.com")
+        self.serverUrl.setFont(mono_font(12))
+        sv.addWidget(self.serverUrl)
+
+        self.lblIdentifier = self._label()
+        sv.addWidget(self.lblIdentifier)
+        self.identifier = QLineEdit(cfg.get("account", {}).get("username", ""))
+        sv.addWidget(self.identifier)
+
+        self.lblPassword = self._label()
+        sv.addWidget(self.lblPassword)
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.Password)
+        sv.addWidget(self.password)
+
+        svc_row = QHBoxLayout()
+        self.loginBtn = QPushButton("")
+        self.loginBtn.clicked.connect(lambda _=False: self._service_login())
+        svc_row.addWidget(self.loginBtn)
+        self.logoutBtn = QPushButton("")
+        self.logoutBtn.clicked.connect(lambda _=False: self._service_logout())
+        svc_row.addWidget(self.logoutBtn)
+        svc_row.addStretch(1)
+        sv.addLayout(svc_row)
+
+        self.accountLabel = QLabel("")
+        self.accountLabel.setWordWrap(True)
+        sv.addWidget(self.accountLabel)
+        self.quotaLabel = QLabel("")
+        self.quotaLabel.setObjectName("hint")
+        self.quotaLabel.setWordWrap(True)
+        sv.addWidget(self.quotaLabel)
+        self.upgradeLabel = QLabel("")
+        self.upgradeLabel.setObjectName("hint")
+        self.upgradeLabel.setWordWrap(True)
+        self.upgradeLabel.setTextFormat(Qt.RichText)
+        self.upgradeLabel.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.upgradeLabel.setOpenExternalLinks(True)
+        sv.addWidget(self.upgradeLabel)
+        self.serverUrl.textEdited.connect(lambda _t: self._refresh_account_labels())
+        v.addWidget(self.serviceBox)
 
         lang_row = QHBoxLayout()
         lang_row.setSpacing(12)
@@ -1736,9 +2600,6 @@ class SettingsDialog(QDialog):
         self.answerLang.currentIndexChanged.connect(self._lang_changed)
 
         row = QHBoxLayout()
-        self.fetchBtn = QPushButton("")
-        self.fetchBtn.clicked.connect(lambda _=False: self._fetch())
-        row.addWidget(self.fetchBtn)
         row.addStretch(1)
         self.saveBtn = QPushButton("")
         self.saveBtn.setObjectName("primary")
@@ -1788,6 +2649,63 @@ class SettingsDialog(QDialog):
         self._retranslate()
         self._set_status("")
 
+    def _fill_mode_combo(self):
+        prev = self.mode.currentData() if self.mode.count() else (self.cfg.get("mode") or "byok")
+        if prev not in ("byok", "service"):
+            prev = "byok"
+        self._filling = True
+        try:
+            self.mode.clear()
+            self.mode.addItem(t("mode_byok"), "byok")
+            self.mode.addItem(t("mode_service"), "service")
+            idx = self.mode.findData(prev)
+            self.mode.setCurrentIndex(idx if idx >= 0 else 0)
+        finally:
+            self._filling = False
+
+    def _current_mode(self) -> str:
+        return self.mode.currentData() or "byok"
+
+    def _mode_changed(self, *_):
+        if self._filling:
+            return
+        self._apply_mode_visibility()
+        self._set_status("")
+
+    def _apply_mode_visibility(self):
+        service = self._current_mode() == "service"
+        self.byokBox.setVisible(not service)
+        self.serviceBox.setVisible(service)
+        self._refresh_account_labels()
+
+    def _refresh_account_labels(self):
+        if not hasattr(self, "accountLabel"):
+            return
+        cfg = load_config()
+        token = cfg.get("token", "")
+        acct = cfg.get("account") or {}
+        name = acct.get("username") or ""
+        if token and name:
+            self.accountLabel.setText(t("service_login_ok", name=name))
+        else:
+            self.accountLabel.setText(t("service_not_logged_in"))
+        rem, lim = acct.get("quota_remaining"), acct.get("quota_limit")
+        if token and name and rem is not None and lim is not None:
+            self.quotaLabel.setText(t("service_quota", plan=service_plan_label(acct.get("plan")),
+                                        remaining=rem, limit=lim))
+        else:
+            self.quotaLabel.setText("")
+        if hasattr(self, "logoutBtn"):
+            self.logoutBtn.setEnabled(bool(token))
+        base = self.serverUrl.text().strip().rstrip("/") if hasattr(self, "serverUrl") else ""
+        if valid_base_url(base):
+            url = base + "/app#plans"
+            link = '<a href="%s" style="color:#7df0b8">%s</a>' % (html.escape(url), html.escape(url))
+            self.upgradeLabel.setText(t("upgrade_hint", url=link))
+            self.upgradeLabel.setVisible(True)
+        else:
+            self.upgradeLabel.setVisible(False)
+
     def _retranslate(self):
         rtl = UI_LANG in RTL_LANGS
         self.setFont(ui_font(13))
@@ -1797,9 +2715,14 @@ class SettingsDialog(QDialog):
         self.titleLabel.setStyleSheet("color:#d6f5e3;")
         self.hintLabel.setText(t("settings_hint"))
         self.hintLabel.setFont(ui_font(12))
-        for lab, key in ((self.lblBase, "lbl_base_url"), (self.lblKey, "lbl_api_key"),
+        self._fill_mode_combo()
+        for lab, key in ((self.lblMode, "mode_label"),
+                         (self.lblBase, "lbl_base_url"), (self.lblKey, "lbl_api_key"),
                          (self.lblModel, "lbl_model"), (self.lblUi, "lbl_ui_lang"),
-                         (self.lblAnswer, "lbl_answer_lang")):
+                         (self.lblAnswer, "lbl_answer_lang"),
+                         (self.lblServer, "server_url_label"),
+                         (self.lblIdentifier, "service_identifier"),
+                         (self.lblPassword, "service_password")):
             lab.setText(t(key))
             lab.setFont(ui_font(12))
         key = self.cfg.get("apiKey", "")
@@ -1809,12 +2732,21 @@ class SettingsDialog(QDialog):
         self.model.lineEdit().setPlaceholderText(t("model_placeholder"))
         self.fetchBtn.setText(t("fetch_models"))
         self.saveBtn.setText(t("save"))
+        self.loginBtn.setText(t("service_login"))
+        self.logoutBtn.setText(t("service_logout"))
         self.fetchBtn.setFont(ui_font(13))
         self.saveBtn.setFont(ui_font(13))
+        self.loginBtn.setFont(ui_font(13))
+        self.logoutBtn.setFont(ui_font(13))
         self.closeBtn.setFont(ui_font(16))
         self.uiLang.setFont(ui_font(13))
         self.answerLang.setFont(ui_font(13))
+        self.mode.setFont(ui_font(13))
+        self.accountLabel.setFont(ui_font(12))
+        self.quotaLabel.setFont(ui_font(12))
+        self.upgradeLabel.setFont(ui_font(12))
         self.status.setFont(ui_font(12))
+        self._apply_mode_visibility()
 
     def _label(self):
         lab = QLabel("")
@@ -1827,6 +2759,8 @@ class SettingsDialog(QDialog):
         self.status.setStyleSheet("color:%s;font-size:12px;" % ("#ff9aa5" if err else "#8fb8a1"))
 
     def _fetch(self):
+        if self._current_mode() != "byok":
+            return
         cfg = load_config()
         base = self.baseUrl.text().strip().rstrip("/") or cfg.get("baseUrl", DEFAULT_BASE_URL)
         if not valid_base_url(base):
@@ -1864,29 +2798,126 @@ class SettingsDialog(QDialog):
         self.fetchBtn.setEnabled(True)
         self._set_status(msg, True)
 
+    def _service_login(self):
+        base = self.serverUrl.text().strip().rstrip("/")
+        if not valid_base_url(base):
+            self._set_status(t("status_server_invalid"), True)
+            return
+        ident = self.identifier.text().strip()
+        password = self.password.text()
+        if not ident or not password:
+            self._set_status(t("service_need_login"), True)
+            return
+        self.loginBtn.setEnabled(False)
+        self._set_status(t("status_logging_in"))
+        worker = LoginWorker(base, ident, password)
+        self._login_worker = worker
+        worker.done.connect(lambda data, w=worker: self._login_done(data, w))
+        worker.failed.connect(lambda msg, w=worker: self._login_failed(msg, w))
+        worker.start()
+
+    def _login_done(self, data, worker=None):
+        if worker is not None and worker is not self._login_worker:
+            return
+        self._login_worker = None
+        cfg = load_config()
+        user = data.get("user") or {}
+        quota = data.get("quota") or {}
+        cfg["mode"] = "service"
+        cfg["serverUrl"] = self.serverUrl.text().strip().rstrip("/")
+        cfg["token"] = str(data.get("token") or "")
+        cfg["account"] = {
+            "username": str(user.get("username") or ""),
+            "plan": str(quota.get("plan_id") or user.get("plan") or "free"),
+            "quota_remaining": quota.get("quota_remaining"),
+            "quota_limit": quota.get("quota_limit"),
+        }
+        save_config(cfg)
+        self.cfg = cfg
+        self.identifier.setText(cfg["account"]["username"])
+        self.password.clear()
+        self.loginBtn.setEnabled(True)
+        self._refresh_account_labels()
+        if cfg["account"]["quota_remaining"] is not None and cfg["account"]["quota_limit"] is not None:
+            self._set_status(t("service_quota", plan=service_plan_label(cfg["account"]["plan"]),
+                               remaining=cfg["account"]["quota_remaining"],
+                               limit=cfg["account"]["quota_limit"]))
+        else:
+            self._set_status(t("service_login_ok", name=cfg["account"]["username"]))
+
+    def _login_failed(self, msg, worker=None):
+        if worker is not None and worker is not self._login_worker:
+            return
+        self._login_worker = None
+        self.loginBtn.setEnabled(True)
+        self._set_status(msg, True)
+
+    def _service_logout(self):
+        cfg = load_config()
+        old = {"serverUrl": cfg.get("serverUrl", ""), "token": cfg.get("token", "")}
+        if old["token"]:
+            threading.Thread(target=service_logout, args=(old,), daemon=True).start()
+        cfg["token"] = ""
+        cfg["account"] = {"username": "", "plan": "free", "quota_remaining": None, "quota_limit": None}
+        save_config(cfg)
+        self.cfg = cfg
+        self.password.clear()
+        self._refresh_account_labels()
+        self._set_status(t("service_not_logged_in"))
+
     def _save(self):
         cfg = load_config()
-        base = self.baseUrl.text().strip().rstrip("/")
-        if not base.startswith(("http://", "https://")):
-            self._set_status(t("status_url_scheme"), True)
-            return
-        if not valid_base_url(base):
-            self._set_status(t("status_invalid_url"), True)
-            return
-        cfg["baseUrl"] = base
-        if self.apiKey.text().strip():
-            cfg["apiKey"] = self.apiKey.text().strip()
-        cfg["model"] = self.model.currentText().strip()
-        if not cfg.get("apiKey"):
-            self._set_status(t("status_enter_key"), True)
-            return
-        if not cfg.get("model"):
-            self._set_status(t("status_pick_model"), True)
-            return
+        mode = self._current_mode()
+        if mode == "service":
+            base = self.serverUrl.text().strip().rstrip("/")
+            if not base.startswith(("http://", "https://")):
+                self._set_status(t("status_url_scheme"), True)
+                return
+            if not valid_base_url(base):
+                self._set_status(t("status_server_invalid"), True)
+                return
+            stored_server = str(cfg.get("serverUrl") or "").rstrip("/")
+            if base != stored_server:
+                # The saved token belongs to another server; require a fresh sign-in.
+                if cfg.get("token") or cfg.get("account", {}).get("username"):
+                    cfg["token"] = ""
+                    cfg["account"] = {"username": "", "plan": "free",
+                                      "quota_remaining": None, "quota_limit": None}
+                    cfg["serverUrl"] = base
+                    save_config(cfg)
+                    self.cfg = cfg
+                    self._refresh_account_labels()
+                self._set_status(t("service_need_login"), True)
+                return
+            if not cfg.get("token"):
+                self._set_status(t("service_need_login"), True)
+                return
+            cfg["mode"] = "service"
+            cfg["serverUrl"] = base
+        else:
+            base = self.baseUrl.text().strip().rstrip("/")
+            if not base.startswith(("http://", "https://")):
+                self._set_status(t("status_url_scheme"), True)
+                return
+            if not valid_base_url(base):
+                self._set_status(t("status_invalid_url"), True)
+                return
+            cfg["baseUrl"] = base
+            if self.apiKey.text().strip():
+                cfg["apiKey"] = self.apiKey.text().strip()
+            cfg["model"] = self.model.currentText().strip()
+            if not cfg.get("apiKey"):
+                self._set_status(t("status_enter_key"), True)
+                return
+            if not cfg.get("model"):
+                self._set_status(t("status_pick_model"), True)
+                return
+            cfg["mode"] = "byok"
         cfg["uiLang"] = self.uiLang.currentData() or "fa"
         cfg["answerLang"] = self.answerLang.currentData() or "auto"
         set_language(cfg["uiLang"], cfg["answerLang"])
         save_config(cfg)
+        self.cfg = cfg
         self._result = True
         self.accept()
 
@@ -2429,6 +3460,7 @@ class Overlay(QWidget):
         self._flash_text = None
         self._flash_until = 0.0
         self.last_question = ""
+        self._quota_meta = None
 
         # Stable title: the Hyprland fullscreen rule matches it exactly.
         self.setWindowTitle("چشم")
@@ -2477,6 +3509,16 @@ class Overlay(QWidget):
                 break
         if mon is None and monitors:
             mon = next((m for m in monitors if isinstance(m, dict) and m.get("focused")), monitors[0])
+        if mon is None:
+            # Non-Hyprland session (Windows, X11, …): ask Qt for the primary screen.
+            try:
+                screen = QGuiApplication.primaryScreen()
+                if screen is not None:
+                    g = screen.geometry()
+                    mon = {"name": "", "width": g.width(), "height": g.height(),
+                           "scale": screen.devicePixelRatio() or 1.0}
+            except Exception:
+                pass
         self.monitor = mon if isinstance(mon, dict) else {"name": "", "width": 1440, "height": 900, "scale": 1.0}
         try:
             self.dpr = float(self.monitor.get("scale", 1.0) or 1.0)
@@ -2484,18 +3526,28 @@ class Overlay(QWidget):
             self.dpr = 1.0
         self.pix = None
         name = str(self.monitor.get("name") or "")
-        if not name:
-            return
-        try:
-            raw = subprocess.run(["grim", "-t", "png", "-o", name, "-"], capture_output=True, timeout=15)
-            pm = QPixmap()
-            if raw.returncode == 0 and raw.stdout:
-                pm.loadFromData(raw.stdout, "PNG")
-            if not pm.isNull():
-                pm.setDevicePixelRatio(self.dpr)
-                self.pix = pm
-        except Exception:
-            self.pix = None
+        if name:
+            try:
+                raw = subprocess.run(["grim", "-t", "png", "-o", name, "-"], capture_output=True, timeout=15)
+                pm = QPixmap()
+                if raw.returncode == 0 and raw.stdout:
+                    pm.loadFromData(raw.stdout, "PNG")
+                if not pm.isNull():
+                    pm.setDevicePixelRatio(self.dpr)
+                    self.pix = pm
+            except Exception:
+                self.pix = None
+        if self.pix is None and not name:
+            # Windows / X11: grab the screen with Qt as a fallback.
+            try:
+                screen = QGuiApplication.primaryScreen()
+                if screen is not None:
+                    pm = screen.grabWindow(0)
+                    if pm is not None and not pm.isNull():
+                        pm.setDevicePixelRatio(self.dpr)
+                        self.pix = pm
+            except Exception:
+                self.pix = None
 
     def _place_window(self):
         screens = QGuiApplication.screens()
@@ -2929,7 +3981,7 @@ class Overlay(QWidget):
         self.panel = AnswerPanel()
         self.panel.setFixedWidth(max(320, min(760, self.width() - 100)))
         self.panel.set_image(img)
-        self.panel.set_model(self.cfg.get("model", ""))
+        self.panel.set_model(self._model_label(self.cfg))
         self.panel.send.connect(self._ask)
         self.panel.rescan.connect(self._back_to_select)
         self.panel.closeRequested.connect(self.close)
@@ -2997,7 +4049,7 @@ class Overlay(QWidget):
         self._flash_text = None
         if self.panel is not None:
             self.panel.retranslate()
-            self.panel.set_model(self.cfg.get("model", ""))
+            self.panel.set_model(self._model_label(self.cfg))
         self.update()
         self.activateWindow()
         self.setFocus()
@@ -3022,6 +4074,49 @@ class Overlay(QWidget):
             return
         self.panel.append_chunk(piece)
 
+    def _model_label(self, cfg: dict) -> str:
+        if cfg.get("mode") == "service":
+            meta = getattr(self, "_quota_meta", None) or {}
+            acct = cfg.get("account") or {}
+            plan = meta.get("plan_id") or acct.get("plan") or "free"
+            parts = []
+            name = acct.get("username") or ""
+            if name:
+                parts.append("@" + name)
+            parts.append(service_plan_label(plan))
+            rem = meta.get("quota_remaining")
+            lim = meta.get("quota_limit")
+            if rem is None:
+                rem = acct.get("quota_remaining")
+            if lim is None:
+                lim = acct.get("quota_limit")
+            if rem is not None and lim is not None:
+                parts.append(f"{rem}/{lim}")
+            model = meta.get("model") or ""
+            if model:
+                parts.append(model)
+            return " · ".join(parts)
+        return cfg.get("model", "")
+
+    def _on_meta(self, rid, worker, meta):
+        if rid != self._req_id or worker is not self.worker or self.panel is None:
+            return
+        if not isinstance(meta, dict):
+            return
+        self._quota_meta = meta
+        try:
+            acct = dict(self.cfg.get("account") or {})
+            if meta.get("plan_id"):
+                acct["plan"] = meta["plan_id"]
+            if meta.get("quota_remaining") is not None:
+                acct["quota_remaining"] = meta["quota_remaining"]
+            if meta.get("quota_limit") is not None:
+                acct["quota_limit"] = meta["quota_limit"]
+            self.cfg["account"] = acct
+        except Exception:
+            pass
+        self.panel.set_model(self._model_label(self.cfg))
+
     def _on_error(self, rid, worker, msg):
         if rid != self._req_id or worker is not self.worker or self.panel is None:
             return
@@ -3032,16 +4127,17 @@ class Overlay(QWidget):
             return
         panel = self.panel
         cfg = load_config()
-        if not cfg.get("apiKey") or not cfg.get("model"):
+        if not config_ready(cfg):
             self._open_settings()
             cfg = load_config()
-            if not cfg.get("apiKey") or not cfg.get("model"):
+            if not config_ready(cfg):
                 if panel is self.panel and not panel.input.text().strip():
                     panel.input.setText(text)
                 return
         if not self.history and self.crop is None:
             return
         self.cfg = cfg
+        self._quota_meta = None
         self.last_question = text
         if not self.history:
             user_item = {"role": "user", "text": text, "image": encode_image(self.crop)}
@@ -3050,7 +4146,7 @@ class Overlay(QWidget):
         history_len = len(self.history)
         self.history.append(user_item)
         messages = build_messages(self.history)
-        panel.set_model(cfg.get("model", ""))
+        panel.set_model(self._model_label(cfg))
         panel.start_waiting()
         self._req_id += 1
         rid = self._req_id
@@ -3058,6 +4154,7 @@ class Overlay(QWidget):
         self.worker = worker
         worker.chunk.connect(lambda piece, r=rid, w=worker: self._on_chunk(r, w, piece))
         worker.error.connect(lambda msg, r=rid, w=worker: self._on_error(r, w, msg))
+        worker.meta.connect(lambda meta, r=rid, w=worker: self._on_meta(r, w, meta))
         worker.finished.connect(lambda r=rid, hl=history_len, w=worker: self._worker_done(r, hl, w))
         worker.start()
 
@@ -3066,6 +4163,7 @@ class Overlay(QWidget):
             self.worker = None
         if rid != self._req_id or self.panel is None:
             return
+        self._quota_meta = None
         panel = self.panel
         if not panel.raw and not panel.error:
             panel.error = t("err_empty")
@@ -3086,7 +4184,8 @@ def math_rad(deg):
 
 
 def main():
-    os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
+    if sys.platform.startswith("linux"):
+        os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     app = QApplication(sys.argv)
     app.setApplicationName("lens-eye")
     app.setDesktopFileName("lens-eye")
@@ -3107,7 +4206,7 @@ def main():
     cfg = load_config()
     set_language(cfg.get("uiLang", "fa"), cfg.get("answerLang", "auto"))
     try:
-        if settings_only or not cfg.get("apiKey") or not cfg.get("model"):
+        if settings_only or not config_ready(cfg):
             dlg = SettingsDialog()
             ok = dlg.exec()
             if settings_only or not ok:

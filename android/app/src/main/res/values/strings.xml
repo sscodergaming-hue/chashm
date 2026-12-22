@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chashm</string>
+    <string name="setup_title">Connect to your Chashm server</string>
+    <string name="setup_message">Enter the address of your Chashm server (for example https://chashm.example.com). The web panel, payments and AI search all run from this address.</string>
+    <string name="setup_hint">https://chashm.example.com</string>
+    <string name="setup_save">Open</string>
+    <string name="setup_invalid">Enter a valid http:// or https:// address.</string>
+    <string name="exit_title">Chashm</string>
+    <string name="exit_message">You are at the first page.</string>
+    <string name="action_exit">Exit</string>
+    <string name="action_change_server">Change server</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="connection_title">Cannot reach server</string>
+    <string name="connection_message">Check your internet connection and the server address, then try again.</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_reload">Reload</string>
+    <string name="pick_image">Choose receipt image</string>
+    <string name="pick_image_missing">No file picker is available on this device.</string>
+    <string name="no_app_for_link">No app can open this link.</string>
+</resources>

@@ -5,3 +5,12 @@ venv/
 *.log
 .DS_Store
 config/config.json
+server/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+build/
+dist/

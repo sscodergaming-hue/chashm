@@ -1084,6 +1084,11 @@
   function renderSessions() {
     const box = document.getElementById("secSessions");
     if (!box) return;
+    const sessionsCard = box.closest('.card');
+    if (sessionsCard) sessionsCard.style.display = state.isAdmin ? '' : 'none';
+    if (!state.isAdmin) { box.innerHTML = ''; return; }
+    const logoutAllBtn = document.getElementById("logoutAllBtn");
+    if (logoutAllBtn) logoutAllBtn.style.display = state.isAdmin ? '' : 'none';
     if (!app.sessions.length) { box.innerHTML = `<div class="empty">${icon("monitor")}<div>${esc(t("sec.noSessions"))}</div></div>`; return; }
     box.innerHTML = `<div class="list-plain">${app.sessions.map((s) => {
       const ua = s.user_agent || "—";
@@ -1520,6 +1525,25 @@
       if (window.ChashmAndroid && window.ChashmAndroid.enableCaptureButton) { window.ChashmAndroid.enableCaptureButton(); }
       else { alert('این قابلیت داخل اپ اندروید چشم فعال است.'); }
     });
+    const moreBtn = document.getElementById('topMoreBtn');
+    const moreMenu = document.getElementById('topMoreMenu');
+    if (moreBtn && moreMenu) {
+      const closeMenu = ()=>{ moreMenu.hidden=true; moreMenu.style.display='none'; };
+      const openMenu = ()=>{
+        moreMenu.innerHTML = `
+          <button type="button" class="nav-item" data-menu-page="dashboard">داشبورد / Dashboard</button>
+          <button type="button" class="nav-item" data-menu-page="lens">چشم / Lens</button>
+          <button type="button" class="nav-item" data-menu-page="plans">اشتراک / Plans</button>
+          <button type="button" class="nav-item" data-menu-page="payments">پرداخت‌ها / Payments</button>
+          <button type="button" class="nav-item" data-menu-page="security">امنیت / Security</button>
+          <button type="button" class="nav-item" id="menuLogout">خروج / Logout</button>`;
+        moreMenu.hidden=false; moreMenu.style.display='block';
+        moreMenu.querySelectorAll('[data-menu-page]').forEach(b=>b.addEventListener('click', ()=>{ showPage(b.getAttribute('data-menu-page')); closeMenu(); }));
+        const ml = moreMenu.querySelector('#menuLogout'); if (ml) ml.addEventListener('click', ()=>{ closeMenu(); logout(); });
+      };
+      moreBtn.addEventListener('click', (e)=>{ e.stopPropagation(); if (moreMenu.hidden) openMenu(); else closeMenu(); });
+      document.addEventListener('click', (e)=>{ if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target!==moreBtn) closeMenu(); });
+    }
     const logoutAllBtn = document.getElementById("logoutAllBtn");
     if (logoutAllBtn) logoutAllBtn.addEventListener("click", logoutAll);
     document.getElementById("paymentsRefresh").addEventListener("click", () => { loadPayments(); toast(t("common.loading"), "ok"); });

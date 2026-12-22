@@ -1,6 +1,7 @@
 (() => {
-  const canvas = document.getElementById('maskMosaic');
-  if (!canvas) return;
+  document.querySelectorAll('#maskMosaic,[data-mask-mosaic]').forEach((canvas) => {
+  if (!canvas || canvas.dataset.ready) return;
+  canvas.dataset.ready = '1';
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   const off = document.createElement('canvas');
@@ -11,7 +12,8 @@
     c.clearRect(0,0,W,H);
     c.save();
     c.translate(W/2, H/2 + 10);
-    c.scale(1.05,1.05);
+    const s = Math.min(W/520, H/620) * 1.05;
+    c.scale(s,s);
     // face
     c.fillStyle = '#fff';
     c.beginPath();
@@ -162,4 +164,5 @@
   // intro animation: start scattered
   particles.forEach(p=>{ p.x = p.ox + (Math.random()-0.5)*220; p.y = p.oy + (Math.random()-0.5)*220; });
   requestAnimationFrame(frame);
+  });
 })();

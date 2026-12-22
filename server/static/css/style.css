@@ -665,3 +665,13 @@ p { margin: 0 0 1rem; }
 .mask-mosaic-canvas{width:min(100%,520px);height:auto;max-height:70vh;display:block;filter:drop-shadow(0 0 24px rgba(103,240,255,.18)) drop-shadow(0 0 60px rgba(45,227,138,.12));border-radius:18px}
 .mask-mosaic-caption{margin-top:10px;font-family:var(--mono);font-size:.78rem;letter-spacing:.28em;color:#7fd7ff;opacity:.8;text-transform:uppercase;text-align:center}
 @media (max-width: 700px){.mask-mosaic-wrap{min-height:360px}.mask-mosaic-caption{font-size:.68rem;letter-spacing:.18em}}
+
+/* mobile polish */
+.topbar{position:sticky;top:0}
+#topMoreMenu .nav-item{width:100%;justify-content:flex-start;margin:2px 0}
+@media (max-width: 720px){
+  .topbar{padding:10px 12px}
+  .content{padding:12px}
+  .card{border-radius:16px}
+  .btn{min-height:42px}
+}

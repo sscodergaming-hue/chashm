@@ -47,7 +47,9 @@
           <a class="btn btn-sm btn-soft only-mobile" id="topAdmin" href="/admin" hidden><span data-icon="shield"></span><span data-i18n="admin.badge">مدیر</span></a>
           <button type="button" class="lang-btn" data-lang-toggle aria-label="Language"><span data-icon="globe"></span><span data-lang-label>English</span></button>
           <button type="button" class="btn btn-sm btn-ghost" id="topLogout"><span data-icon="logout"></span><span class="only-desktop" data-i18n="common.logout">خروج</span></button>
+          <button type="button" class="btn btn-sm btn-ghost" id="topMoreBtn" aria-label="More" title="More" style="font-size:1.2rem;line-height:1;padding:.45rem .7rem">⋮</button>
         </div>
+        <div id="topMoreMenu" class="card" hidden style="position:absolute;top:64px;inset-inline-end:12px;z-index:1200;min-width:210px;padding:.5rem;display:none"></div>
       </header>
 
       <main class="content">
@@ -64,6 +66,7 @@
             </div>
           </div>
           <div id="dashHero"></div>
+          <div class="card" style="margin-bottom:14px;overflow:hidden;padding:0"><canvas data-mask-mosaic width="520" height="320" style="width:100%;max-height:260px;display:block"></canvas></div>
           <div class="dash-grid">
             <div class="card">
               <div class="card-title"><span data-icon="receipt"></span><span data-i18n="dash.recentPayments">پرداخت‌های اخیر</span><span class="grow"></span><button type="button" class="btn btn-sm btn-ghost" data-goto="payments"><span data-i18n="dash.viewAll">مشاهدهٔ همه</span><span data-icon="chevron" class="rtl-flip"></span></button></div>

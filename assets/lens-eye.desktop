@@ -10,10 +10,16 @@ Icon=lens-eye
 Terminal=false
 Categories=Utility;
 StartupWMClass=lens-eye
-Actions=Settings;
+Actions=Settings;Account;
 
 [Desktop Action Settings]
 Name=Settings
 Name[en]=Chashm Settings
 Name[fa]=تنظیمات چشم
 Exec=lens-eye --settings
+
+[Desktop Action Account]
+Name=Account
+Name[en]=Account Panel
+Name[fa]=پنل حساب
+Exec=lens-eye --account

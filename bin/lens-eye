@@ -55,10 +55,10 @@ running_pid() {
   return 1
 }
 
-# Settings-only launches are independent: never toggle-close an open overlay.
+# Settings/account-only launches are independent: never toggle-close an open overlay.
 settings_only=0
 for arg in "$@"; do
-  [[ "$arg" == "--settings" ]] && settings_only=1
+  [[ "$arg" == "--settings" || "$arg" == "--account" ]] && settings_only=1
 done
 
 # Toggle: if the overlay is already open, close it.

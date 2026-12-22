@@ -67,13 +67,15 @@ Full release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 ---
 
-## 🧭 Three ways to use Chashm
+## 🧭 How to use Chashm
 
 | Way | Needs a Chashm server? | Best for |
 |---|---|---|
 | **Desktop overlay — BYOK** | No | You have an OpenAI-compatible API key and want a local-first lens on Linux/Windows |
 | **Desktop overlay — Chashm account** | Yes (yours or your provider's) | Subscription plans, quota, card-to-card payments, one account across devices |
-| **Web panel / PWA / Android app** | Yes | Searching from a phone/browser, upgrading a plan, uploading receipts, admin approval |
+| **Desktop Account/Admin Panel** | Yes (for account mode) | Manage account, plans, payments/receipts and admin tasks directly inside the desktop app (`lens-eye --account`) |
+
+> **No web panel.** The server is API-only for desktop clients. Deploy it on your VPS and point desktop apps to it.
 
 > **Subscriptions need a deployed server.** See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (English) or [`docs/DEPLOYMENT.fa.md`](docs/DEPLOYMENT.fa.md) (فارسی). The apps contain no AI keys or payment details; the server holds them.
 

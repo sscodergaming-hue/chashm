@@ -268,7 +268,7 @@ class ReadmeTests(unittest.TestCase):
         en = (ROOT / "README.md").read_text(encoding="utf-8")
         for token in (
             "v2.0", "Free", "Plus", "Pro", "card-to-card", "receipt",
-            "Chashm-Android.apk", "Chashm-Windows-x64.zip", "/admin", "/app",
+            "Chashm-Android.apk", "Chashm-Windows-x64.zip",
             "docs/DEPLOYMENT.md", "docs/DEPLOYMENT.fa.md", "serverUrl",
             "CHASHM_ADMIN_PASSWORD", "docker compose up -d --build",
             "config/config.example.json", "packaging/windows/README.md",
@@ -278,7 +278,7 @@ class ReadmeTests(unittest.TestCase):
         fa = (ROOT / "README.fa.md").read_text(encoding="utf-8")
         for token in (
             "۲.۰", "رایگان", "پلاس", "پرو", "کارت‌به‌کارت", "رسید",
-            "Chashm-Android.apk", "Chashm-Windows-x64.zip", "/admin", "/app",
+            "Chashm-Android.apk", "Chashm-Windows-x64.zip",
             "docs/DEPLOYMENT.fa.md", "docs/DEPLOYMENT.md", "serverUrl",
             "CHASHM_ADMIN_PASSWORD", "docker compose up -d --build",
             "config/config.example.json", "packaging/windows/chashm.spec",
@@ -291,7 +291,7 @@ class ReadmeTests(unittest.TestCase):
             text = (ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
             self.assertIn("2.0", text, suffix)
             for token in (
-                "/app", "/admin", "BYOK", "Chashm.exe", "Chashm-Android.apk",
+                "BYOK", "Chashm.exe", "Chashm-Android.apk",
                 "docs/DEPLOYMENT.md", "docs/DEPLOYMENT.fa.md", "Chashm",
             ):
                 self.assertIn(token, text, f"README{suffix}.md missing {token}")
